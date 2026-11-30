@@ -938,7 +938,28 @@ function askForProfilePassword(index, fromWelcome) {
 }
 
 function normalizePasscode(value) {
-  return value.normalize("NFKC").normalize("NFC").replace(/\s+/g, "");
+  const leadingJamo = [
+    "ㄱ", "ㄲ", "ㄴ", "ㄷ", "ㄸ", "ㄹ", "ㅁ", "ㅂ", "ㅃ", "ㅅ", "ㅆ",
+    "ㅇ", "ㅈ", "ㅉ", "ㅊ", "ㅋ", "ㅌ", "ㅍ", "ㅎ",
+  ];
+  const vowels = [
+    "ㅏ", "ㅐ", "ㅑ", "ㅒ", "ㅓ", "ㅔ", "ㅕ", "ㅖ", "ㅗ", "ㅘ", "ㅙ",
+    "ㅚ", "ㅛ", "ㅜ", "ㅝ", "ㅞ", "ㅟ", "ㅠ", "ㅡ", "ㅢ", "ㅣ",
+  ];
+  const trailingJamo = [
+    "", "ㄱ", "ㄲ", "ㄳ", "ㄴ", "ㄵ", "ㄶ", "ㄷ", "ㄹ", "ㄺ", "ㄻ",
+    "ㄼ", "ㄽ", "ㄾ", "ㄿ", "ㅀ", "ㅁ", "ㅂ", "ㅄ", "ㅅ", "ㅆ", "ㅇ",
+    "ㅈ", "ㅊ", "ㅋ", "ㅌ", "ㅍ", "ㅎ",
+  ];
+  return Array.from(value.normalize("NFKD"), (character) => {
+    const code = character.codePointAt(0);
+    if (code >= 0x1100 && code <= 0x1112) return leadingJamo[code - 0x1100];
+    if (code >= 0x1161 && code <= 0x1175) return vowels[code - 0x1161];
+    if (code >= 0x11a8 && code <= 0x11c2) return trailingJamo[code - 0x11a7];
+    return character;
+  })
+    .join("")
+    .replace(/\s+/g, "");
 }
 
 passwordFormEl.addEventListener("submit", (event) => {
