@@ -22,6 +22,10 @@ const cutHintEl = document.querySelector("#cut-hint");
 const welcomeScreenEl = document.querySelector("#welcome-screen");
 const welcomeHomeEl = document.querySelector("#welcome-home");
 const profileSelectViewEl = document.querySelector("#profile-select-view");
+const passwordViewEl = document.querySelector("#password-view");
+const passwordTitleEl = document.querySelector("#password-title");
+const passwordInputEl = document.querySelector("#profile-password");
+const passwordErrorEl = document.querySelector("#password-error");
 const centeringModeTab = document.querySelector("#centering-mode-tab");
 const challengeModeTab = document.querySelector("#challenge-mode-tab");
 const challengeCard = document.querySelector("#challenge-card");
@@ -30,6 +34,17 @@ const challengeFeedbackEl = document.querySelector("#challenge-feedback");
 
 const friendColors = ["#e8b88a", "#8fd9bd", "#b8a6ed", "#83c8e8", "#f0a4bd"];
 const friendNames = ["도희", "지나", "세원", "가연", "윤진"];
+// SHA-256 digests keep the passcodes out of the deployed source as plain text.
+// This is a convenience gate for a static app, not server-side authentication.
+const friendPasswordDigests = [
+  "a57ab05712bfb600cb4b38bb8741ccf680fedeab4b340ff52242b30d760ccaac",
+  "43ad499dbc999fb5d7d04583e2f484691b1c78cdb8723a5d24f241881ad98e3a",
+  "dbda03b43a92e70ba41f968af3e2517812dd53ef7ce1f041294736c01030a17a",
+  "87a23e050deb380ebf72b13c8c14bd7592f6eb3339e612c9b5d9dd200b60545e",
+  "5e0c2a0887b2c3618155aa51ca36ad41a5eb62a8f5269940a23c63b668876384",
+];
+let pendingProfileIndex = null;
+let passwordPromptFromWelcome = true;
 // 손 간격은 각자의 손바닥 폭으로 정규화하고, 친구별 편한 기준을 적용해요.
 const friendPoseProfiles = [
   // 도희는 손 간격·굽힘·높이·중앙 정렬 허용범위를 넓혀 자연스러운 손 차이를 받아들여요.
@@ -907,9 +922,71 @@ function selectFriend(index) {
   );
 }
 
+function askForProfilePassword(index, fromWelcome) {
+  if (index < 0 || index >= friendNames.length) return;
+  pendingProfileIndex = index;
+  passwordPromptFromWelcome = fromWelcome;
+  welcomeScreenEl.hidden = false;
+  welcomeHomeEl.hidden = true;
+  profileSelectViewEl.hidden = true;
+  passwordViewEl.hidden = false;
+  passwordTitleEl.textContent = `${friendNames[index]} 프로필 암호`;
+  passwordInputEl.value = "";
+  passwordErrorEl.textContent = "";
+  requestAnimationFrame(() => passwordInputEl.focus());
+}
+
+async function passwordDigest(value) {
+  const bytes = new TextEncoder().encode(value.normalize("NFC"));
+  const digest = await crypto.subtle.digest("SHA-256", bytes);
+  return Array.from(new Uint8Array(digest), (byte) =>
+    byte.toString(16).padStart(2, "0"),
+  ).join("");
+}
+
+document.querySelector("#profile-password-form").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  if (pendingProfileIndex === null) return;
+  const entered = passwordInputEl.value.trim().normalize("NFC");
+  const compared = pendingProfileIndex === 3 ? entered.replace(/\s+/g, "") : entered;
+  try {
+    const digest = await passwordDigest(compared);
+    if (digest !== friendPasswordDigests[pendingProfileIndex]) {
+      passwordErrorEl.textContent = "암호가 맞지 않아요. 다시 입력해 주세요.";
+      passwordInputEl.select();
+      return;
+    }
+    const selectedIndex = pendingProfileIndex;
+    pendingProfileIndex = null;
+    passwordViewEl.hidden = true;
+    selectFriend(selectedIndex);
+    welcomeScreenEl.hidden = true;
+    document.querySelectorAll(".friend-tab").forEach((tab) => {
+      tab.setAttribute(
+        "aria-current",
+        Number(tab.dataset.friend) === selectedIndex ? "page" : "false",
+      );
+    });
+  } catch (error) {
+    console.error("프로필 암호 확인 실패:", error);
+    passwordErrorEl.textContent = "암호를 확인하지 못했어요. HTTPS 주소로 다시 열어주세요.";
+  }
+});
+
+document.querySelector("#password-cancel").addEventListener("click", () => {
+  pendingProfileIndex = null;
+  passwordViewEl.hidden = true;
+  passwordInputEl.value = "";
+  if (passwordPromptFromWelcome) {
+    profileSelectViewEl.hidden = false;
+  } else {
+    welcomeScreenEl.hidden = true;
+  }
+});
+
 document.querySelectorAll(".friend-tab").forEach((button) => {
   button.addEventListener("click", () =>
-    selectFriend(Number(button.dataset.friend)),
+    askForProfilePassword(Number(button.dataset.friend), false),
   );
 });
 
@@ -927,11 +1004,7 @@ document.querySelector("#profile-back").addEventListener("click", () => {
 });
 document.querySelectorAll(".profile-card").forEach((button) => {
   button.addEventListener("click", () => {
-    selectFriend(Number(button.dataset.profile));
-    welcomeScreenEl.hidden = true;
-    document.querySelectorAll(".friend-tab").forEach((tab) => {
-      tab.setAttribute("aria-current", Number(tab.dataset.friend) === activeFriend ? "page" : "false");
-    });
+    askForProfilePassword(Number(button.dataset.profile), true);
   });
 });
 stageElement.style.setProperty("--accent", friendColors[0]);
