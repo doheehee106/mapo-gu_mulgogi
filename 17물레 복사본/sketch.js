@@ -59,7 +59,6 @@ const friendPoseProfiles = [
 const friendWheelSpeeds = [0.035, 0.04, 0.045, 0.05, 0.055];
 let activeFriend = 0;
 let challengeModeActive = false;
-const challengeTarget = { radius: 0.68, height: 2.0 };
 const challengeStart = { radius: 0.52, height: 0.56 };
 const friendStates = friendNames.map(() => ({
   clayRadius: 0.72,
@@ -229,30 +228,55 @@ function cylinderRadiusAt(v) {
 
 function getChallengeScore() {
   if (!clayHasDropped) return 0;
-  const widthMatch = 1 - THREE.MathUtils.clamp(
-    Math.abs(clayRadius - challengeTarget.radius) / 0.42,
-    0,
-    1,
-  );
-  const heightMatch = 1 - THREE.MathUtils.clamp(
-    Math.abs(clayHeight - challengeTarget.height) / 1.15,
-    0,
-    1,
-  );
-  const postureMatch =
-    (1 - THREE.MathUtils.clamp(handPoseRoughness, 0, 1)) *
-    (pullHandsOutOfSync ? 0.55 : 1);
-  const practiceMatch = THREE.MathUtils.clamp(centeringSmoothness, 0, 1);
-  const overallMatch =
-    widthMatch * 0.34 +
-    heightMatch * 0.34 +
-    postureMatch * 0.2 +
-    practiceMatch * 0.12;
+  // Grade the actual outside wall rings, independent of pot size, height,
+  // hand pose, pull count, or the user's personalized coaching profile.
+  const positions = clayGeometry.attributes.position.array;
+  const ringMeans = [];
+  let radialVariationTotal = 0;
+  let sampledRings = 0;
+  const firstRow = Math.ceil(outerRows * 0.16);
+  const lastRow = Math.floor(outerRows * 0.84);
 
-  // A stable, well-shaped cylinder can reach 100 without pixel-perfect tracking.
-  // Keep scoring and the two-hand pulling motion consistent for every friend.
-  const scoreRange = THREE.MathUtils.clamp((overallMatch - 0.52) / 0.38, 0, 1);
-  return Math.round(scoreRange * 100);
+  for (let row = firstRow; row <= lastRow; row++) {
+    let sum = 0;
+    const radii = [];
+    for (let col = 0; col < sides; col++) {
+      const vertex = (row * (sides + 1) + col) * 3;
+      const radius = Math.hypot(positions[vertex], positions[vertex + 2]);
+      radii.push(radius);
+      sum += radius;
+    }
+    const mean = sum / radii.length;
+    if (!Number.isFinite(mean) || mean < 0.001) continue;
+    const variance =
+      radii.reduce((total, radius) => total + (radius - mean) ** 2, 0) /
+      radii.length;
+    radialVariationTotal += Math.sqrt(variance) / mean;
+    ringMeans.push(mean);
+    sampledRings++;
+  }
+
+  if (sampledRings < 3) return 0;
+  const meanRadius =
+    ringMeans.reduce((total, radius) => total + radius, 0) / ringMeans.length;
+  const verticalVariance =
+    ringMeans.reduce((total, radius) => total + (radius - meanRadius) ** 2, 0) /
+    ringMeans.length;
+  const verticalVariation = Math.sqrt(verticalVariance) / meanRadius;
+  const aroundWallVariation = radialVariationTotal / sampledRings;
+
+  // Small tracking ripples are acceptable; a round, upright wall earns 100.
+  const roundness = THREE.MathUtils.clamp(
+    1 - Math.max(0, aroundWallVariation - 0.035) / 0.18,
+    0,
+    1,
+  );
+  const uprightness = THREE.MathUtils.clamp(
+    1 - Math.max(0, verticalVariation - 0.12) / 0.32,
+    0,
+    1,
+  );
+  return Math.round(Math.min(roundness, uprightness) * 100);
 }
 
 function updateChallengeUI() {
@@ -264,20 +288,10 @@ function updateChallengeUI() {
   let feedback;
   if (!clayHasDropped) {
     feedback = "낮은 흙을 올린 뒤, 한 손은 구멍 안으로 넣어 벽을 받쳐요.";
-  } else if (pullHandsOutOfSync) {
-    feedback = "두 손을 같은 높이에서 함께 천천히 올려요.";
-  } else if (score >= 88) {
-    feedback = "벽 높이와 폭이 목표 원통에 가까워요. 두께를 고르게 유지해요.";
-  } else if (Math.abs(clayHeight - challengeTarget.height) > 0.35) {
-    feedback =
-      clayHeight < challengeTarget.height
-        ? "벽을 아래에서 위로 한 번 더 천천히 끌어올려요."
-        : "높이가 충분해요. 다음 당김은 짧고 부드럽게 해요.";
+  } else if (score === 100) {
+    feedback = "원통 벽이 둥글고 곧게 섰어요. 100점!";
   } else {
-    feedback =
-      clayRadius < challengeTarget.radius
-        ? "원통 폭을 유지하려면 손을 벽 가까이 모아 받쳐요."
-        : "양손 간격을 조금 좁혀 곧은 벽을 유지해요.";
+    feedback = "크기와 높이는 자유롭게 만들고, 벽을 둥글고 곧게 세워요.";
   }
   if (challengeFeedbackEl.textContent !== feedback)
     challengeFeedbackEl.textContent = feedback;
