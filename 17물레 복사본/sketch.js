@@ -342,7 +342,7 @@ function updateClay() {
     scoreProgress * scoreProgress * (3 - 2 * scoreProgress);
   const taper = THREE.MathUtils.mapLinear(clayHeight, 0.55, 2.4, 0.72, 0.36);
   const challengeFinish = challengeModeActive
-    ? 0.2 + getChallengeScore() / 100 * 0.8
+    ? 0.82 + getChallengeScore() / 100 * 0.18
     : 0;
   const polish = challengeModeActive ? challengeFinish : perfectCentering;
   const pullThinning = challengeModeActive
@@ -1416,10 +1416,9 @@ function coachHands() {
     previousOuterPalmY = null;
     stillPoseSince = null;
     stillPoseReference = null;
-    if (challengeModeActive && clayHasDropped) {
-      targetRadius = clayRadius;
-      targetHeight = clayHeight;
-    }
+    // If tracking briefly drops while hands are being repositioned, keep the
+    // last intended shape targets. Resetting them to the lagging mesh dimensions
+    // makes a fresh pull visibly collapse as it interpolates.
     if (clayHasDropped) {
       const now = performance.now();
       if (handsMissingSince === null) handsMissingSince = now;
@@ -1678,9 +1677,13 @@ function coachHands() {
   }
 
   // 손 사이 간격과 현재 손 높이에 맞춰 흙의 전체 폭과 높이도 연속적으로 반응.
-  targetRadius = challengeModeActive
-    ? THREE.MathUtils.clamp(0.36 + gap * 1.05, 0.52, 0.92)
-    : THREE.MathUtils.clamp(0.48 + gap * 1.55, 0.52, 1.12);
+  if (!challengeModeActive) {
+    targetRadius = THREE.MathUtils.clamp(0.48 + gap * 1.55, 0.52, 1.12);
+  } else if (clayHasDropped && upwardDelta > 0 && !pullHandsOutOfSync) {
+    // In cylinder practice, width responds during an upward pull only. Moving
+    // hands back down to reset for the next pull must not reshape the clay.
+    targetRadius = THREE.MathUtils.clamp(0.36 + gap * 1.05, 0.52, 0.92);
+  }
   if (challengeModeActive) {
     // Repeated upward pulls add height gradually; clamp tracking spikes so a
     // single fast movement can't make the cylinder jump several centimeters.
