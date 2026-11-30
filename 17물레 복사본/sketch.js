@@ -30,13 +30,13 @@ const challengeFeedbackEl = document.querySelector("#challenge-feedback");
 
 const friendColors = ["#e8b88a", "#8fd9bd", "#b8a6ed", "#83c8e8", "#f0a4bd"];
 const friendNames = ["도희", "지나", "세원", "가연", "윤진"];
-// 친구마다 편한 감싸기 간격과 손가락 굽힘 기준을 조금씩 다르게 적용해요.
+// 손 간격은 각자의 손바닥 폭으로 정규화하고, 친구별 편한 기준을 적용해요.
 const friendPoseProfiles = [
-  { gap: 0.32, gapTolerance: 0.28, curl: 0.42, curlTolerance: 0.55, levelTolerance: 0.055, centerTolerance: 0.30, weights: [0.30, 0.24, 0.18, 0.28], cue: "손가락을 부드럽게 구부려 흙을 감싸요." },
-  { gap: 0.34, gapTolerance: 0.29, curl: 0.39, curlTolerance: 0.54, levelTolerance: 0.060, centerTolerance: 0.31, weights: [0.29, 0.27, 0.16, 0.28], cue: "손 사이를 조금 넓혀 바깥을 받쳐요." },
-  { gap: 0.30, gapTolerance: 0.27, curl: 0.46, curlTolerance: 0.56, levelTolerance: 0.052, centerTolerance: 0.29, weights: [0.32, 0.22, 0.18, 0.28], cue: "손가락 힘을 살짝 풀고 흙을 받아요." },
-  { gap: 0.35, gapTolerance: 0.30, curl: 0.40, curlTolerance: 0.53, levelTolerance: 0.063, centerTolerance: 0.32, weights: [0.27, 0.25, 0.18, 0.30], cue: "양손 높이를 비슷하게 유지해요." },
-  { gap: 0.29, gapTolerance: 0.27, curl: 0.44, curlTolerance: 0.55, levelTolerance: 0.057, centerTolerance: 0.28, weights: [0.31, 0.23, 0.16, 0.30], cue: "손을 살짝 좁혀 중심을 감싸요." },
+  { gapPalmWidths: 2.18, gapTolerancePalmWidths: 0.76, curl: 0.42, curlTolerance: 0.55, levelTolerance: 0.055, centerTolerance: 0.30, weights: [0.30, 0.24, 0.18, 0.28], cue: "손가락을 부드럽게 구부려 흙을 감싸요." },
+  { gapPalmWidths: 2.30, gapTolerancePalmWidths: 0.80, curl: 0.39, curlTolerance: 0.54, levelTolerance: 0.060, centerTolerance: 0.31, weights: [0.29, 0.27, 0.16, 0.28], cue: "손 사이를 조금 넓혀 바깥을 받쳐요." },
+  { gapPalmWidths: 2.08, gapTolerancePalmWidths: 0.72, curl: 0.46, curlTolerance: 0.56, levelTolerance: 0.052, centerTolerance: 0.29, weights: [0.32, 0.22, 0.18, 0.28], cue: "손가락 힘을 살짝 풀고 흙을 받아요." },
+  { gapPalmWidths: 2.36, gapTolerancePalmWidths: 0.84, curl: 0.40, curlTolerance: 0.53, levelTolerance: 0.063, centerTolerance: 0.32, weights: [0.27, 0.25, 0.18, 0.30], cue: "양손 높이를 비슷하게 유지해요." },
+  { gapPalmWidths: 2.12, gapTolerancePalmWidths: 0.74, curl: 0.44, curlTolerance: 0.55, levelTolerance: 0.057, centerTolerance: 0.28, weights: [0.31, 0.23, 0.16, 0.30], cue: "손을 살짝 좁혀 중심을 감싸요." },
 ];
 // 도희 탭의 속도를 기준으로, 뒤의 친구 탭은 한 단계씩 빨라져요.
 const friendWheelSpeeds = [0.035, 0.04, 0.045, 0.05, 0.055];
@@ -604,28 +604,29 @@ function handShape(hand, center) {
   const indexBase = landmark(5, "index_finger_mcp");
   const pinkyBase = landmark(17, "pinky_finger_mcp");
   let pinch = 0;
+  let palmWidth = 0;
   let pinchHeight = THREE.MathUtils.clamp((0.92 - center.y) / 0.62, 0, 1);
-  if (thumb && index && indexBase && pinkyBase) {
-    const pixelDistance = (a, b) =>
-      Math.hypot(
-        (a.x - b.x) * video.videoWidth,
-        (a.y - b.y) * video.videoHeight,
+  const pixelDistance = (a, b) =>
+    Math.hypot(
+      (a.x - b.x) * video.videoWidth,
+      (a.y - b.y) * video.videoHeight,
+    );
+  if (indexBase && pinkyBase) {
+    palmWidth = pixelDistance(indexBase, pinkyBase);
+  }
+  if (thumb && index && palmWidth > 0) {
+    const closeness =
+      1 -
+      THREE.MathUtils.clamp(
+        pixelDistance(thumb, index) / (palmWidth * 1.4),
+        0,
+        1,
       );
-    const palmWidth = pixelDistance(indexBase, pinkyBase);
-    if (palmWidth > 0) {
-      const closeness =
-        1 -
-        THREE.MathUtils.clamp(
-          pixelDistance(thumb, index) / (palmWidth * 1.4),
-          0,
-          1,
-        );
-      pinch = THREE.MathUtils.clamp((closeness - 0.58) / 0.42, 0, 1);
-    }
+    pinch = THREE.MathUtils.clamp((closeness - 0.58) / 0.42, 0, 1);
     pinchHeight = (thumb.y + index.y) / 2;
     pinchHeight = THREE.MathUtils.clamp((0.92 - pinchHeight) / 0.62, 0, 1);
   }
-  return { fingers, pinch, pinchHeight, centerX: center.x, centerY: center.y };
+  return { fingers, pinch, pinchHeight, palmWidth, centerX: center.x, centerY: center.y };
 }
 
 function setCoach(step, message, detail) {
@@ -1343,13 +1344,24 @@ function coachHands() {
       .sort((a, b) => a.x - b.x);
     const profile = friendPoseProfiles[activeFriend] || friendPoseProfiles[0];
     const pairGap = centers[1].x - centers[0].x;
+    const palmWidths = tracked
+      .slice(0, 2)
+      .map((item) => item.shape.palmWidth)
+      .filter((width) => Number.isFinite(width) && width > 0);
+    const averagePalmWidth = palmWidths.length
+      ? palmWidths.reduce((sum, width) => sum + width, 0) / palmWidths.length
+      : 0;
+    const gapInPalmWidths = averagePalmWidth > 0
+      ? (pairGap * video.videoWidth) / averagePalmWidth
+      : profile.gapPalmWidths;
     const levelError = THREE.MathUtils.clamp(
       (Math.abs(centers[1].y - centers[0].y) - profile.levelTolerance) / 0.2,
       0,
       1,
     );
     const gapError = THREE.MathUtils.clamp(
-      Math.abs(pairGap - profile.gap) / profile.gapTolerance,
+      Math.abs(gapInPalmWidths - profile.gapPalmWidths) /
+        profile.gapTolerancePalmWidths,
       0,
       1,
     );
