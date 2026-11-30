@@ -323,6 +323,98 @@
         font-size: 12px;
         line-height: 1.5;
       }
+
+      .stage-mode-tabs {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 5px;
+        margin: 0 0 12px;
+      }
+      .stage-mode-tab {
+        min-width: 0;
+        padding: 8px 5px;
+        border: 1px solid #ffffff25;
+        border-radius: 8px;
+        color: #ffffffbb;
+        background: #ffffff0b;
+        font-size: 11px;
+        line-height: 1.2;
+      }
+      .stage-mode-tab.active {
+        color: #211a15;
+        border-color: var(--accent);
+        background: var(--accent);
+      }
+      .challenge-card {
+        flex: 1;
+        min-height: 0;
+        margin: 0 0 12px;
+        padding: 12px 10px;
+        overflow: auto;
+        border: 1px solid #ffffff22;
+        border-radius: 13px;
+        background: #ffffff08;
+        text-align: center;
+      }
+      .challenge-card[hidden] { display: none; }
+      .challenge-kicker {
+        margin: 0 0 4px;
+        color: #ffffff8c;
+        font-size: 9px;
+        font-weight: 700;
+        letter-spacing: .1em;
+      }
+      .challenge-card h3 {
+        margin: 0;
+        color: #fff;
+        font-size: 15px;
+      }
+      .challenge-vessel {
+        display: block;
+        width: min(100%, 144px);
+        height: 158px;
+        margin: 3px auto 7px;
+        overflow: visible;
+      }
+      .challenge-score-line {
+        color: #ffffffb8;
+        font-size: 10px;
+      }
+      #challenge-score {
+        margin-left: 5px;
+        color: var(--accent);
+        font-size: 25px;
+        font-weight: 800;
+      }
+      #challenge-feedback {
+        min-height: 30px;
+        margin: 5px 0 9px;
+        color: #ffffffcc;
+        font-size: 10px;
+        line-height: 1.45;
+      }
+      #challenge-save {
+        width: 100%;
+        padding: 9px 8px;
+        border-radius: 8px;
+        font-size: 10px;
+      }
+      #stage.challenge-mode .gallery-hint,
+      #stage.challenge-mode .activity-feed,
+      #stage.challenge-mode #record-list {
+        display: none;
+      }
+      @media (max-width: 720px) {
+        .stage-mode-tabs { gap: 3px; margin-bottom: 8px; }
+        .stage-mode-tab { padding: 7px 2px; font-size: 9px; }
+        .challenge-card { padding: 8px 5px; }
+        .challenge-card h3 { font-size: 12px; }
+        .challenge-vessel { height: 118px; margin: 0 auto 4px; }
+        #challenge-score { font-size: 20px; }
+        #challenge-feedback { font-size: 9px; }
+        #challenge-save { padding: 7px 4px; font-size: 9px; }
+      }
+
       .friend-tabs {
         position: absolute;
         z-index: 8;
@@ -542,8 +634,24 @@
         <button class="secondary" id="reset">다시 시작</button>
         <button id="start">카메라 시작</button>
       </div>
-      <aside class="gallery" aria-label="입 벌림으로 저장한 흙 사진">
+      <aside class="gallery" aria-label="연습 모드와 흙 기록">
         <h2 id="gallery-title">흙 기록 · 도희</h2>
+        <nav class="stage-mode-tabs" aria-label="연습 단계 선택">
+          <button type="button" class="stage-mode-tab active" id="centering-mode-tab" aria-pressed="true">중심잡기</button>
+          <button type="button" class="stage-mode-tab" id="challenge-mode-tab" aria-pressed="false">다음 단계</button>
+        </nav>
+        <section class="challenge-card" id="challenge-card" aria-label="목표 항아리 만들기" hidden>
+          <p class="challenge-kicker">SHAPE CHALLENGE 01</p>
+          <h3>고대 암포라 빚기</h3>
+          <svg class="challenge-vessel" viewBox="0 0 120 160" role="img" aria-label="따라 만들 목표 항아리 실루엣">
+            <path d="M43 8 C47 18 45 27 39 33 C30 41 25 49 28 62 C31 76 38 83 37 98 C36 116 40 135 48 149 L72 149 C80 135 84 116 83 98 C82 83 89 76 92 62 C95 49 90 41 81 33 C75 27 73 18 77 8 Z" fill="color-mix(in srgb, var(--accent) 18%, transparent)" stroke="var(--accent)" stroke-width="2.5" stroke-dasharray="5 4"/>
+            <path d="M43 8 L77 8 M48 149 L72 149" stroke="var(--accent)" stroke-width="2.5" stroke-linecap="round"/>
+            <path d="M37 98 C49 103 71 103 83 98" fill="none" stroke="var(--accent)" stroke-width="1" opacity=".55"/>
+          </svg>
+          <div class="challenge-score-line">목표 모양 점수 <strong id="challenge-score">0</strong></div>
+          <p id="challenge-feedback">양손을 보여주고 흙을 올려주세요.</p>
+          <button type="button" class="secondary" id="challenge-save">완성 점수 기록하기</button>
+        </section>
         <p class="gallery-hint">
           입을 크게 벌리면 현재 흙 모양만 투명 배경으로 저장돼요.<span
             id="mouth-status"

@@ -20,6 +20,11 @@ const cutHintEl = document.querySelector("#cut-hint");
 const welcomeScreenEl = document.querySelector("#welcome-screen");
 const welcomeHomeEl = document.querySelector("#welcome-home");
 const profileSelectViewEl = document.querySelector("#profile-select-view");
+const centeringModeTab = document.querySelector("#centering-mode-tab");
+const challengeModeTab = document.querySelector("#challenge-mode-tab");
+const challengeCard = document.querySelector("#challenge-card");
+const challengeScoreEl = document.querySelector("#challenge-score");
+const challengeFeedbackEl = document.querySelector("#challenge-feedback");
 
 const friendColors = ["#e8b88a", "#8fd9bd", "#b8a6ed", "#83c8e8", "#f0a4bd"];
 const friendNames = ["도희", "지나", "세원", "가연", "윤진"];
@@ -34,6 +39,13 @@ const friendPoseProfiles = [
 // 도희 탭의 속도를 기준으로, 뒤의 친구 탭은 한 단계씩 빨라져요.
 const friendWheelSpeeds = [0.035, 0.04, 0.045, 0.05, 0.055];
 let activeFriend = 0;
+let challengeModeActive = false;
+const challengeTarget = { radius: 0.84, height: 1.72 };
+const amphoraProfile = [
+  [0.0, 0.48], [0.06, 0.58], [0.2, 0.76], [0.4, 0.9],
+  [0.52, 0.88], [0.64, 0.72], [0.75, 0.48], [0.83, 0.38],
+  [0.94, 0.4], [1.0, 0.48],
+];
 const friendStates = friendNames.map(() => ({
   clayRadius: 0.72,
   targetRadius: 0.72,
@@ -171,6 +183,92 @@ function resize() {
 addEventListener("resize", resize);
 resize();
 
+function amphoraRadiusAt(v) {
+  for (let i = 1; i < amphoraProfile.length; i++) {
+    const [endV, endRadius] = amphoraProfile[i];
+    const [startV, startRadius] = amphoraProfile[i - 1];
+    if (v <= endV) {
+      const t = THREE.MathUtils.clamp((v - startV) / (endV - startV), 0, 1);
+      const eased = t * t * (3 - 2 * t);
+      return THREE.MathUtils.lerp(startRadius, endRadius, eased);
+    }
+  }
+  return amphoraProfile[amphoraProfile.length - 1][1];
+}
+
+function getChallengeScore() {
+  if (!clayHasDropped) return 0;
+  const widthMatch = 1 - THREE.MathUtils.clamp(
+    Math.abs(clayRadius - challengeTarget.radius) / 0.42,
+    0,
+    1,
+  );
+  const heightMatch = 1 - THREE.MathUtils.clamp(
+    Math.abs(clayHeight - challengeTarget.height) / 1.15,
+    0,
+    1,
+  );
+  const postureMatch = 1 - THREE.MathUtils.clamp(handPoseRoughness, 0, 1);
+  const practiceMatch = THREE.MathUtils.clamp(centeringSmoothness, 0, 1);
+  return Math.round(
+    100 *
+      (widthMatch * 0.34 +
+        heightMatch * 0.34 +
+        postureMatch * 0.2 +
+        practiceMatch * 0.12),
+  );
+}
+
+function updateChallengeUI() {
+  if (!challengeModeActive) return;
+  const score = getChallengeScore();
+  const scoreText = String(score);
+  if (challengeScoreEl.textContent !== scoreText)
+    challengeScoreEl.textContent = scoreText;
+  let feedback;
+  if (!clayHasDropped) {
+    feedback = "양손을 올렸다 내려 흙을 만든 뒤 모양을 빚어요.";
+  } else if (score >= 88) {
+    feedback = "목표 실루엣에 가까워요. 이 모양으로 완성해도 좋아요.";
+  } else if (Math.abs(clayHeight - challengeTarget.height) > 0.35) {
+    feedback =
+      clayHeight < challengeTarget.height
+        ? "손을 조금 더 위로 올려 항아리 높이를 키워보세요."
+        : "손을 조금 내려 항아리 높이를 목표에 맞춰보세요.";
+  } else {
+    feedback =
+      clayRadius < challengeTarget.radius
+        ? "양손을 조금 벌려 항아리 몸통을 넓혀보세요."
+        : "양손을 조금 모아 항아리 몸통을 좁혀보세요.";
+  }
+  if (challengeFeedbackEl.textContent !== feedback)
+    challengeFeedbackEl.textContent = feedback;
+}
+
+function setChallengeMode(enabled) {
+  challengeModeActive = enabled;
+  stageElement.classList.toggle("challenge-mode", enabled);
+  challengeCard.hidden = !enabled;
+  centeringModeTab.classList.toggle("active", !enabled);
+  challengeModeTab.classList.toggle("active", enabled);
+  centeringModeTab.setAttribute("aria-pressed", String(!enabled));
+  challengeModeTab.setAttribute("aria-pressed", String(enabled));
+  if (enabled) {
+    setCoach(
+      "다음 단계 · 모양 빚기",
+      clayHasDropped ? "목표 항아리 실루엣을 따라 빚어보세요" : "양손으로 흙을 물레에 올려주세요",
+      "손 사이를 벌리거나 모으면 폭이, 손을 위아래로 움직이면 높이가 바뀌어요.",
+    );
+    updateChallengeUI();
+  } else {
+    setCoach(
+      "중심잡기",
+      "양손으로 흙을 감싸고 천천히 올렸다가 내려보세요",
+      "기존 중심잡기 연습으로 돌아왔어요.",
+    );
+  }
+}
+
 function updateClay() {
   // Never let a transient bad tracking value poison the dynamic vertex buffer.
   if (!Number.isFinite(clayRadius)) clayRadius = 0.72;
@@ -197,15 +295,21 @@ function updateClay() {
   const perfectCentering =
     scoreProgress * scoreProgress * (3 - 2 * scoreProgress);
   const taper = THREE.MathUtils.mapLinear(clayHeight, 0.55, 2.4, 0.72, 0.36);
+  const challengeFinish = challengeModeActive
+    ? 0.2 + getChallengeScore() / 100 * 0.8
+    : 0;
+  const polish = challengeModeActive ? challengeFinish : perfectCentering;
   const outerRadiusAt = (v) => {
     const handShapedProfile = Math.pow(Math.max(0, 1 - v * v), taper);
     // A rounded, centered dome is the characteristic finished centering form.
     const centeredProfile = 0.96 * Math.sqrt(Math.max(0, 1 - v * v));
-    const profile = THREE.MathUtils.lerp(
-      handShapedProfile,
-      centeredProfile,
-      perfectCentering,
-    );
+    const profile = challengeModeActive
+      ? THREE.MathUtils.lerp(
+          handShapedProfile,
+          amphoraRadiusAt(v),
+          challengeFinish,
+        )
+      : THREE.MathUtils.lerp(handShapedProfile, centeredProfile, perfectCentering);
     let pressure = 0;
     if (perfectCentering < 1) {
       for (const hand of handFeatures) {
@@ -216,8 +320,7 @@ function updateClay() {
         }
       }
     }
-    const indentation =
-      Math.min(0.07, pressure * 0.028) * (1 - perfectCentering);
+    const indentation = Math.min(0.07, pressure * 0.028) * (1 - polish);
     return Math.max(0.012, clayRadius * profile - indentation);
   };
   for (let row = 0; row <= rings; row++) {
@@ -228,7 +331,7 @@ function updateClay() {
       const u = col / sides;
       const angle = u * Math.PI * 2;
       // Fine, shallow concentric throwing lines. They remain faint even when centered.
-      const ridgeAmplitude = THREE.MathUtils.lerp(0.0034, 0.0009, perfectCentering);
+      const ridgeAmplitude = THREE.MathUtils.lerp(0.0034, 0.0009, polish);
       const ridgeEnvelope = Math.sin(Math.PI * v);
       const softRidge =
         1 + ridgeAmplitude * ridgeEnvelope * (Math.sin(v * 54) + 0.24 * Math.sin(v * 96));
@@ -239,7 +342,7 @@ function updateClay() {
           0,
           1,
         ) *
-        (1 - perfectCentering);
+        (1 - polish);
       const wobble =
         roughness *
         (0.045 * Math.sin(angle + 0.4) +
@@ -670,6 +773,10 @@ document.querySelectorAll(".friend-tab").forEach((button) => {
   );
 });
 
+centeringModeTab.addEventListener("click", () => setChallengeMode(false));
+challengeModeTab.addEventListener("click", () => setChallengeMode(true));
+document.querySelector("#challenge-save").addEventListener("click", recordClaySnapshot);
+
 document.querySelector("#welcome-start").addEventListener("click", () => {
   welcomeHomeEl.hidden = true;
   profileSelectViewEl.hidden = false;
@@ -780,7 +887,7 @@ function recordClaySnapshot() {
       "양손을 보여주고 올렸다 내려 흙을 만든 뒤 기록할 수 있어요.";
     return;
   }
-  const score = getPracticeScore();
+  const score = challengeModeActive ? getChallengeScore() : getPracticeScore();
   const image = captureClayOnly(score);
   if (!image) {
     mouthStatusEl.textContent =
@@ -1260,6 +1367,25 @@ function coachHands() {
   // Track the live palm height directly so lifting and lowering remain unrestricted.
   targetHeight = THREE.MathUtils.clamp(0.85 + (0.8 - avgY) * 2.5, 0.82, 2.4);
 
+  if (challengeModeActive) {
+    const score = getChallengeScore();
+    phase = "shape";
+    if (!clayHasDropped) {
+      setCoach(
+        "다음 단계 · 모양 빚기",
+        "양손을 올렸다 내려 흙을 물레에 올려주세요",
+        "흙이 올라오면 손 사이 간격과 높이로 목표 항아리를 빚을 수 있어요.",
+      );
+    } else {
+      setCoach(
+        "다음 단계 · 모양 빚기",
+        score >= 88 ? "목표 항아리 모양에 가까워요" : "손으로 목표 실루엣을 따라 빚어보세요",
+        `손 사이 간격은 폭, 손 높이는 항아리 높이를 바꿔요 · 목표 모양 점수 ${score}점`,
+      );
+    }
+    return;
+  }
+
   if (!clayHasDropped) {
     phase = "load";
     setCoach(
@@ -1395,6 +1521,7 @@ function animate() {
     drawLandmarks();
     updateMouthTracking();
   }
+  updateChallengeUI();
   clayRadius += (targetRadius - clayRadius) * 0.09;
   clayHeight += (targetHeight - clayHeight) * 0.22;
   updateWireCut();
