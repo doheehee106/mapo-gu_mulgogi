@@ -240,8 +240,23 @@
         animation: score-feed-in 0.3s ease-out both;
       }
       .score-feed-entry strong {
+        flex: 1;
         color: #fff;
         font-weight: 650;
+      }
+      .score-feed-stage {
+        flex: 0 0 auto;
+        padding: 2px 5px;
+        border: 1px solid #ffffff26;
+        border-radius: 999px;
+        color: #f1c79f;
+        font-size: 9px;
+        line-height: 1.2;
+        white-space: nowrap;
+      }
+      .score-feed-stage.cylinder {
+        color: #a9d9ff;
+        border-color: #a9d9ff45;
       }
       .score-feed-entry time {
         flex: 0 0 auto;
@@ -398,9 +413,6 @@
         padding: 9px 8px;
         border-radius: 8px;
         font-size: 10px;
-      }
-      #stage.challenge-mode .activity-feed {
-        display: none;
       }
       @media (max-width: 720px) {
         .stage-mode-tabs { gap: 3px; margin-bottom: 8px; }

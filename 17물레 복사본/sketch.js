@@ -676,6 +676,12 @@ function loadScoreFeed() {
             item.friend < friendNames.length &&
             Number.isFinite(Number(item.score)),
         )
+        .map((item) => ({
+          ...item,
+          stage: item.stage === "cylinder" || item.stage === "centering"
+            ? item.stage
+            : "legacy",
+        }))
         .sort((a, b) => Number(b.timestamp || 0) - Number(a.timestamp || 0))
         .slice(0, 16);
     }
@@ -689,6 +695,9 @@ function loadScoreFeed() {
         score: Number(record.score) || 0,
         time: record.time || "기록",
         timestamp: Number(record.timestamp) || 0,
+        stage: record.stage === "cylinder" || record.stage === "centering"
+          ? record.stage
+          : "legacy",
       })),
     )
     .sort((a, b) => Number(b.timestamp || 0) - Number(a.timestamp || 0))
@@ -715,11 +724,18 @@ function renderScoreFeed() {
   scoreFeed.forEach((entry) => {
     const row = document.createElement("div");
     row.className = "score-feed-entry";
+    const stage = document.createElement("span");
+    stage.className = `score-feed-stage ${entry.stage || "legacy"}`;
+    stage.textContent = entry.stage === "cylinder"
+      ? "원통 만들기"
+      : entry.stage === "centering"
+        ? "중심잡기"
+        : "이전 기록";
     const message = document.createElement("strong");
     message.textContent = `${friendNames[entry.friend]} ${entry.score}점 기록!`;
     const time = document.createElement("time");
     time.textContent = entry.time || "";
-    row.append(message, time);
+    row.append(stage, message, time);
     scoreFeedListEl.appendChild(row);
   });
 }
@@ -760,7 +776,12 @@ function renderRecords() {
     image.src = record.image;
     image.alt = `${friendNames[activeFriend]} 흙 모양 기록 · ${record.score ?? "점수 없음"}점`;
     const caption = document.createElement("figcaption");
-    caption.textContent = `${record.score ?? "—"}점 · ${record.time}`;
+    const stageLabel = record.stage === "cylinder"
+      ? "원통"
+      : record.stage === "centering"
+        ? "중심잡기"
+        : "기존";
+    caption.textContent = `${stageLabel} · ${record.score ?? "—"}점 · ${record.time}`;
     caption.title = record.time;
     const removeButton = document.createElement("button");
     removeButton.type = "button";
@@ -987,9 +1008,10 @@ function recordClaySnapshot() {
     minute: "2-digit",
   });
   const timestamp = Date.now();
-  recordsByFriend[activeFriend].unshift({ image, time, score, timestamp });
+  const stage = challengeModeActive ? "cylinder" : "centering";
+  recordsByFriend[activeFriend].unshift({ image, time, score, timestamp, stage });
   recordsByFriend[activeFriend] = recordsByFriend[activeFriend].slice(0, 10);
-  scoreFeed.unshift({ friend: activeFriend, score, time, timestamp });
+  scoreFeed.unshift({ friend: activeFriend, score, time, timestamp, stage });
   scoreFeed = scoreFeed.slice(0, 16);
   persistRecords();
   persistScoreFeed();
