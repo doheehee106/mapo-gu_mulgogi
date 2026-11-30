@@ -283,7 +283,7 @@ function getChallengeScore() {
       0,
       1,
     ) * (pullHandsOutOfSync ? 0.55 : 1);
-  const repetitionQuality = THREE.MathUtils.clamp(cylinderPullCount / 8, 0, 1);
+  const repetitionQuality = THREE.MathUtils.clamp(cylinderPullCount / 12, 0, 1);
   const repetitionFactor = 0.45 + repetitionQuality * 0.55;
   return Math.round(formQuality * handQuality * repetitionFactor * 100);
 }
@@ -301,8 +301,8 @@ function updateChallengeUI() {
     feedback = "둥근 원통, 안정된 손 자세, 반복 끌어올리기를 모두 해냈어요. 100점!";
   } else if (pullHandsOutOfSync) {
     feedback = "두 손을 같은 높이에서 함께 올려 원통 벽을 받쳐요.";
-  } else if (cylinderPullCount < 8) {
-    feedback = `크기와 높이는 자유예요. 둥근 벽을 유지하며 나눠 끌어올려요 · ${cylinderPullCount}/8회`;
+  } else if (cylinderPullCount < 12) {
+    feedback = `크기와 높이는 자유예요. 둥근 벽을 유지하며 나눠 끌어올려요 · ${cylinderPullCount}/12회`;
   } else {
     feedback = "손 자세를 안정시키고 원통 벽의 둥근 단면과 수직을 다듬어요.";
   }
