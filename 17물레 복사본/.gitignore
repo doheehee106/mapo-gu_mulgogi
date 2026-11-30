@@ -1,2 +1,5 @@
+# Keep other generated examples out of the Pages deployment.
 *.html
 *.js
+!index.html
+!sketch.js

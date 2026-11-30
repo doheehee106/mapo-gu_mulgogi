@@ -1,0 +1,1372 @@
+import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js";
+
+const stageElement = document.querySelector("#stage");
+let video = null;
+let capture = null;
+let p5Camera = null;
+const overlay = document.querySelector("#overlay");
+const ctx = overlay.getContext("2d");
+const statusEl = document.querySelector("#status");
+const stepEl = document.querySelector("#step");
+const messageEl = document.querySelector("#message");
+const detailEl = document.querySelector("#detail");
+const errorEl = document.querySelector("#error");
+const startButton = document.querySelector("#start");
+const galleryTitleEl = document.querySelector("#gallery-title");
+const recordListEl = document.querySelector("#record-list");
+const mouthStatusEl = document.querySelector("#mouth-status");
+const cutHintEl = document.querySelector("#cut-hint");
+const welcomeScreenEl = document.querySelector("#welcome-screen");
+const welcomeHomeEl = document.querySelector("#welcome-home");
+const profileSelectViewEl = document.querySelector("#profile-select-view");
+
+const friendColors = ["#e8b88a", "#8fd9bd", "#b8a6ed", "#83c8e8", "#f0a4bd"];
+const friendNames = ["도희", "지나", "세원", "가연", "윤진"];
+// 도희 탭의 속도를 기준으로, 뒤의 친구 탭은 한 단계씩 빨라져요.
+const friendWheelSpeeds = [0.035, 0.04, 0.045, 0.05, 0.055];
+let activeFriend = 0;
+const friendStates = friendNames.map(() => ({
+  clayRadius: 0.72,
+  targetRadius: 0.72,
+  clayHeight: 1.05,
+  targetHeight: 1.05,
+  centeringCycles: 0,
+  centeringSmoothness: 0,
+  handPoseRoughness: 0,
+  clayHasDropped: false,
+}));
+let recordsByFriend = loadRecords();
+let handPose;
+let faceLandmarker = null;
+let lastFaceInference = 0;
+let mouthIsOpen = false;
+let lastMouthCapture = 0;
+let faceInferenceBusy = false;
+let clayHasDropped = false;
+let clayDropVelocity = 0;
+let swipeTrack = null;
+let swipeCooldownUntil = 0;
+let sliceFeedbackUntil = 0;
+let hands = [];
+let rawHandCount = 0;
+let lastDetectionTime = 0;
+let active = false;
+let previousPalmY = null;
+let handsPaused = false;
+let awaitingRegrasp = false;
+let handsMissingSince = null;
+let stillPoseSince = null;
+let stillPoseReference = null;
+let liftAmount = 0;
+let coningDirection = 0;
+let raiseStrokeDistance = 0;
+let lowerStrokeDistance = 0;
+let centeringCycles = 0;
+let centeringSmoothness = 0;
+let handPoseRoughness = 0;
+let clayRadius = 0.72;
+let targetRadius = 0.72;
+let clayHeight = 1.05;
+let targetHeight = 1.05;
+let handFeatures = [];
+let wheelAngle = 0;
+let phase = "ready";
+
+const scene = new THREE.Scene();
+const camera3d = new THREE.PerspectiveCamera(34, 1, 0.1, 100);
+camera3d.position.set(0, 2.8, 8.2);
+camera3d.lookAt(0, 1.55, 0);
+const renderer = new THREE.WebGLRenderer({
+  alpha: true,
+  antialias: true,
+  preserveDrawingBuffer: true,
+});
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+renderer.setSize(innerWidth, innerHeight);
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.15;
+document.querySelector("#three").appendChild(renderer.domElement);
+
+scene.add(new THREE.HemisphereLight(0xffecd9, 0x312921, 2.1));
+const keyLight = new THREE.DirectionalLight(0xffe1c4, 3.2);
+keyLight.position.set(-3, 5, 4);
+scene.add(keyLight);
+const rimLight = new THREE.PointLight(0xffc69b, 28, 12);
+rimLight.position.set(3, 2.5, -2);
+scene.add(rimLight);
+
+const wheel = new THREE.Mesh(
+  new THREE.CylinderGeometry(1.42, 1.42, 0.12, 96),
+  new THREE.MeshStandardMaterial({
+    color: 0x77716c,
+    metalness: 0.58,
+    roughness: 0.32,
+  }),
+);
+wheel.position.set(-0.9, 0.13, 0);
+wheel.material.transparent = true;
+wheel.material.opacity = 0.58;
+wheel.material.depthWrite = false;
+scene.add(wheel);
+
+const clayGeometry = new THREE.BufferGeometry();
+// A single outside profile: this scene stops before opening the clay.
+const rings = 64;
+const sides = 96;
+const positions = new Float32Array((rings + 1) * (sides + 1) * 3);
+const indices = [];
+for (let row = 0; row < rings; row++) {
+  for (let col = 0; col < sides; col++) {
+    const a = row * (sides + 1) + col;
+    const b = a + sides + 1;
+    indices.push(a, b, a + 1, b, b + 1, a + 1);
+  }
+}
+clayGeometry.setIndex(indices);
+clayGeometry.setAttribute("position", new THREE.BufferAttribute(positions, 3));
+const clayMaterial = new THREE.MeshPhysicalMaterial({
+  // Muted, earthy stoneware brown with a soft damp sheen (not a glazed look).
+  color: 0x94745f,
+  roughness: 0.48,
+  metalness: 0,
+  clearcoat: 0.12,
+  clearcoatRoughness: 0.58,
+  side: THREE.DoubleSide,
+  transparent: false,
+  opacity: 1,
+  depthWrite: true,
+});
+const clay = new THREE.Mesh(clayGeometry, clayMaterial);
+clay.position.set(-0.9, 0.11, 0);
+clay.scale.set(1.18, 1.12, 1.18);
+// Vertices are generated at runtime; prevent the initial empty bounds from culling the clay.
+clay.frustumCulled = false;
+clay.visible = false;
+scene.add(clay);
+
+function resize() {
+  const w = innerWidth,
+    h = innerHeight;
+  renderer.setSize(w, h);
+  camera3d.aspect = w / h;
+  camera3d.updateProjectionMatrix();
+  overlay.width = Math.round(w * Math.min(devicePixelRatio || 1, 2));
+  overlay.height = Math.round(h * Math.min(devicePixelRatio || 1, 2));
+  overlay.style.width = `${w}px`;
+  overlay.style.height = `${h}px`;
+  ctx.setTransform(overlay.width / w, 0, 0, overlay.height / h, 0, 0);
+}
+addEventListener("resize", resize);
+resize();
+
+function updateClay() {
+  // Never let a transient bad tracking value poison the dynamic vertex buffer.
+  if (!Number.isFinite(clayRadius)) clayRadius = 0.72;
+  if (!Number.isFinite(targetRadius)) targetRadius = 0.72;
+  if (!Number.isFinite(clayHeight)) clayHeight = 1.05;
+  if (!Number.isFinite(targetHeight)) targetHeight = 1.05;
+  if (!Number.isFinite(liftAmount)) liftAmount = 0;
+  clayRadius = THREE.MathUtils.clamp(clayRadius, 0.4, 1.1);
+  clayHeight = THREE.MathUtils.clamp(clayHeight, 0.82, 3.0);
+  liftAmount = THREE.MathUtils.clamp(liftAmount, 0, 1);
+  const attr = clayGeometry.attributes.position;
+  const t = performance.now() * 0.001;
+  const baseY = 0.08;
+  // Centering finishes as a smooth, symmetrical, closed mound (no opening).
+  // The ideal profile is blended in only as the score approaches 100, so the
+  // user's hands still shape the clay throughout practice.
+  // Blend the ideal centered shape gradually across a broad score range,
+  // avoiding a visible last-second snap when the score reaches 100.
+  const scoreProgress = THREE.MathUtils.clamp(
+    (getPracticeScore() - 42) / 58,
+    0,
+    1,
+  );
+  const perfectCentering =
+    scoreProgress * scoreProgress * (3 - 2 * scoreProgress);
+  const taper = THREE.MathUtils.mapLinear(clayHeight, 0.55, 2.4, 0.72, 0.36);
+  const outerRadiusAt = (v) => {
+    const handShapedProfile = Math.pow(Math.max(0, 1 - v * v), taper);
+    // A rounded, centered dome is the characteristic finished centering form.
+    const centeredProfile = 0.96 * Math.sqrt(Math.max(0, 1 - v * v));
+    const profile = THREE.MathUtils.lerp(
+      handShapedProfile,
+      centeredProfile,
+      perfectCentering,
+    );
+    let pressure = 0;
+    if (perfectCentering < 1) {
+      for (const hand of handFeatures) {
+        for (const finger of hand.fingers) {
+          pressure +=
+            finger.pressure *
+            Math.exp(-0.5 * Math.pow((v - finger.height) / 0.14, 2));
+        }
+      }
+    }
+    const indentation =
+      Math.min(0.07, pressure * 0.028) * (1 - perfectCentering);
+    return Math.max(0.012, clayRadius * profile - indentation);
+  };
+  for (let row = 0; row <= rings; row++) {
+    const v = row / rings;
+    const radius = outerRadiusAt(v);
+    const y = baseY + v * clayHeight;
+    for (let col = 0; col <= sides; col++) {
+      const u = col / sides;
+      const angle = u * Math.PI * 2;
+      // Fine, shallow concentric throwing lines. They remain faint even when centered.
+      const ridgeAmplitude = THREE.MathUtils.lerp(0.0034, 0.0009, perfectCentering);
+      const ridgeEnvelope = Math.sin(Math.PI * v);
+      const softRidge =
+        1 + ridgeAmplitude * ridgeEnvelope * (Math.sin(v * 54) + 0.24 * Math.sin(v * 96));
+      // The final score removes wobble completely, leaving the centered mound steady.
+      const roughness =
+        THREE.MathUtils.clamp(
+          1 - centeringSmoothness + handPoseRoughness,
+          0,
+          1,
+        ) *
+        (1 - perfectCentering);
+      const wobble =
+        roughness *
+        (0.045 * Math.sin(angle + 0.4) +
+          0.025 * Math.sin(angle * 3 - 0.6) +
+          0.012 * Math.sin(angle * 5 + v * 4));
+      const r = radius * softRidge * (1 + wobble);
+      attr.setXYZ(
+        row * (sides + 1) + col,
+        Math.cos(angle) * r,
+        y,
+        Math.sin(angle) * r,
+      );
+    }
+  }
+  attr.needsUpdate = true;
+  clayGeometry.computeVertexNormals();
+  clayGeometry.computeBoundingSphere();
+  clay.rotation.y = wheelAngle;
+  wheel.rotation.y = wheelAngle;
+}
+
+function readAxis(point, axis) {
+  const index = axis === "x" ? 0 : 1;
+  const component = (value) =>
+    Array.isArray(value) || ArrayBuffer.isView(value)
+      ? value[index]
+      : value?.[axis];
+  const raw =
+    component(point) ??
+    component(point?.position) ??
+    component(point?.coordinates) ??
+    point?.[axis];
+  const value = typeof raw === "number" ? raw : Number(raw);
+  return Number.isFinite(value) ? value : null;
+}
+
+function pointsFor(hand) {
+  const candidates = [
+    hand?.keypoints,
+    hand?.landmarks,
+    hand?.keypoints3D,
+    hand?.hand?.keypoints,
+    hand?.pose?.keypoints,
+    hand?.result?.keypoints,
+  ];
+  for (const points of candidates) {
+    if (Array.isArray(points) && points.length) return points;
+    if (ArrayBuffer.isView(points) && points.length) return Array.from(points);
+    if (points && typeof points === "object" && Object.keys(points).length)
+      return Object.values(points);
+  }
+  return [];
+}
+
+function getKeypoint(hand, index, name) {
+  const points = pointsFor(hand);
+  const cleanName = (value) =>
+    String(value || "")
+      .toLowerCase()
+      .replace(/[^a-z]/g, "");
+  const byName = points.find(
+    (point) => cleanName(point?.name ?? point?.part) === cleanName(name),
+  );
+  const camelName = name.replace(/_([a-z])/g, (_, letter) =>
+    letter.toUpperCase(),
+  );
+  const named =
+    hand?.[name] ??
+    hand?.[camelName] ??
+    hand?.[name.toUpperCase()] ??
+    hand?.keypoints?.[name] ??
+    hand?.landmarks?.[name];
+  const indexed = Array.isArray(hand?.keypoints) ? hand.keypoints[index] : null;
+  // ml5 exposes named landmark shortcuts (wrist, index_finger_mcp, etc.);
+  // prefer them because some builds store the array points in a different shape.
+  return (
+    named ??
+    byName ??
+    indexed ??
+    hand?.keypoints?.[index] ??
+    hand?.landmarks?.[index] ??
+    points[index] ??
+    null
+  );
+}
+
+function normalizedPoint(hand, point) {
+  const px = readAxis(point, "x");
+  const py = readAxis(point, "y");
+  if (px === null || py === null) return null;
+  const pts = pointsFor(hand);
+  const maxX = Math.max(px, 0, ...pts.map((p) => readAxis(p, "x") ?? 0));
+  const maxY = Math.max(py, 0, ...pts.map((p) => readAxis(p, "y") ?? 0));
+  const x = px / (maxX <= 1.5 ? 1 : video.videoWidth);
+  const y = py / (maxY <= 1.5 ? 1 : video.videoHeight);
+  return Number.isFinite(x) && Number.isFinite(y) ? { x, y } : null;
+}
+
+function palm(hand) {
+  if (!hand) return null;
+  // Prefer the same named fingertip shortcut used in the user's working sketch,
+  // then average whatever valid palm landmarks this ml5 build exposes.
+  const points = pointsFor(hand);
+  const namedPalm = [
+    hand.wrist,
+    hand.index_finger_mcp,
+    hand.middle_finger_mcp,
+    hand.ring_finger_mcp,
+    hand.pinky_finger_mcp,
+  ]
+    .map((point) => normalizedPoint(hand, point))
+    .filter(Boolean);
+  const arrayPalm = [0, 5, 9, 13, 17]
+    .map((index) => normalizedPoint(hand, points[index]))
+    .filter(Boolean);
+  const usable =
+    namedPalm.length >= 2
+      ? namedPalm
+      : arrayPalm.length
+        ? arrayPalm
+        : points.map((point) => normalizedPoint(hand, point)).filter(Boolean);
+  if (usable.length) {
+    return {
+      x: usable.reduce((sum, point) => sum + point.x, 0) / usable.length,
+      y: usable.reduce((sum, point) => sum + point.y, 0) / usable.length,
+    };
+  }
+  const indexTip = normalizedPoint(hand, hand.index_finger_tip ?? points[8]);
+  return indexTip;
+}
+
+function handShape(hand, center) {
+  const landmark = (index, name) =>
+    normalizedPoint(hand, getKeypoint(hand, index, name));
+  const wrist = landmark(0, "wrist");
+  const fingers = [
+    {
+      base: 5,
+      tip: 8,
+      baseName: "index_finger_mcp",
+      tipName: "index_finger_tip",
+    },
+    {
+      base: 9,
+      tip: 12,
+      baseName: "middle_finger_mcp",
+      tipName: "middle_finger_tip",
+    },
+    {
+      base: 13,
+      tip: 16,
+      baseName: "ring_finger_mcp",
+      tipName: "ring_finger_tip",
+    },
+    {
+      base: 17,
+      tip: 20,
+      baseName: "pinky_finger_mcp",
+      tipName: "pinky_finger_tip",
+    },
+  ]
+    .map((finger) => {
+      const base = landmark(finger.base, finger.baseName);
+      const tip = landmark(finger.tip, finger.tipName);
+      if (!wrist || !base || !tip) return null;
+      const pixelDistance = (a, b) =>
+        Math.hypot(
+          (a.x - b.x) * video.videoWidth,
+          (a.y - b.y) * video.videoHeight,
+        );
+      const baseLength = pixelDistance(wrist, base);
+      const reach = pixelDistance(wrist, tip);
+      const ratio = baseLength > 0 ? reach / baseLength : 2.4;
+      const curl = THREE.MathUtils.clamp((2.35 - ratio) / 1.1, 0, 1);
+      const height = THREE.MathUtils.clamp((0.92 - tip.y) / 0.62, 0, 1);
+      return { curl, height, pressure: 0.12 + curl * 0.88 };
+    })
+    .filter(Boolean);
+
+  const thumb = landmark(4, "thumb_tip");
+  const index = landmark(8, "index_finger_tip");
+  const indexBase = landmark(5, "index_finger_mcp");
+  const pinkyBase = landmark(17, "pinky_finger_mcp");
+  let pinch = 0;
+  let pinchHeight = THREE.MathUtils.clamp((0.92 - center.y) / 0.62, 0, 1);
+  if (thumb && index && indexBase && pinkyBase) {
+    const pixelDistance = (a, b) =>
+      Math.hypot(
+        (a.x - b.x) * video.videoWidth,
+        (a.y - b.y) * video.videoHeight,
+      );
+    const palmWidth = pixelDistance(indexBase, pinkyBase);
+    if (palmWidth > 0) {
+      const closeness =
+        1 -
+        THREE.MathUtils.clamp(
+          pixelDistance(thumb, index) / (palmWidth * 1.4),
+          0,
+          1,
+        );
+      pinch = THREE.MathUtils.clamp((closeness - 0.58) / 0.42, 0, 1);
+    }
+    pinchHeight = (thumb.y + index.y) / 2;
+    pinchHeight = THREE.MathUtils.clamp((0.92 - pinchHeight) / 0.62, 0, 1);
+  }
+  return { fingers, pinch, pinchHeight, centerX: center.x, centerY: center.y };
+}
+
+function setCoach(step, message, detail) {
+  stepEl.textContent = step;
+  messageEl.textContent = message;
+  const detailParts = detail ? [detail] : [];
+  if (lastDetectionTime > 0) {
+    detailParts.push(`손 모양 오차 ${Math.round(handPoseRoughness * 100)}%`);
+  }
+  if (clayHasDropped && !handsPaused && !awaitingRegrasp && stillPoseSince !== null) {
+    const remaining = Math.max(
+      1,
+      Math.ceil((3000 - (performance.now() - stillPoseSince)) / 1000),
+    );
+    detailParts.push(`일시정지까지 ${remaining}초`);
+  }
+  detailEl.textContent = detailParts.join(" · ");
+}
+
+const recordStoreKey = "wheel-clay-mouth-records-v1";
+let lastFaceVideoTime = -1;
+
+function loadRecords() {
+  try {
+    const saved = JSON.parse(
+      localStorage.getItem("wheel-clay-mouth-records-v1") || "null",
+    );
+    return Array.isArray(saved) && saved.length === 5
+      ? saved.map((list) => (Array.isArray(list) ? list : []))
+      : [[], [], [], [], []];
+  } catch {
+    return [[], [], [], [], []];
+  }
+}
+
+function persistRecords() {
+  try {
+    localStorage.setItem(recordStoreKey, JSON.stringify(recordsByFriend));
+  } catch {
+    mouthStatusEl.textContent =
+      "저장 공간이 부족해요. 오래된 사진을 정리해 주세요.";
+  }
+}
+
+function renderRecords() {
+  const records = recordsByFriend[activeFriend] || [];
+  recordListEl.replaceChildren();
+  if (!records.length) {
+    const empty = document.createElement("p");
+    empty.className = "empty-records";
+    empty.textContent =
+      "아직 저장한 흙 사진이 없어요. 입을 벌리면 현재 흙만 기록돼요.";
+    recordListEl.appendChild(empty);
+    return;
+  }
+  records.forEach((record, recordIndex) => {
+    const card = document.createElement("figure");
+    card.className = "record-card";
+    const image = document.createElement("img");
+    image.src = record.image;
+    image.alt = `${friendNames[activeFriend]} 흙 모양 기록 · ${record.score ?? "점수 없음"}점`;
+    const caption = document.createElement("figcaption");
+    caption.textContent = `${record.score ?? "—"}점 · ${record.time}`;
+    caption.title = record.time;
+    const removeButton = document.createElement("button");
+    removeButton.type = "button";
+    removeButton.className = "record-delete";
+    removeButton.textContent = "×";
+    removeButton.setAttribute(
+      "aria-label",
+      `${friendNames[activeFriend]} 사진 삭제`,
+    );
+    removeButton.title = "이 사진 삭제";
+    removeButton.addEventListener("click", (event) => {
+      event.preventDefault();
+      event.stopPropagation();
+      recordsByFriend[activeFriend].splice(recordIndex, 1);
+      persistRecords();
+      renderRecords();
+    });
+    card.append(image, caption, removeButton);
+    recordListEl.appendChild(card);
+  });
+}
+
+function saveFriendState() {
+  friendStates[activeFriend] = {
+    clayRadius,
+    targetRadius,
+    clayHeight,
+    targetHeight,
+    centeringCycles,
+    centeringSmoothness,
+    handPoseRoughness,
+    clayHasDropped,
+  };
+}
+
+function selectFriend(index) {
+  if (index === activeFriend || index < 0 || index >= friendNames.length)
+    return;
+  saveFriendState();
+  activeFriend = index;
+  const state = friendStates[index];
+  clayRadius = state.clayRadius;
+  targetRadius = state.targetRadius;
+  clayHeight = state.clayHeight;
+  targetHeight = state.targetHeight;
+  centeringCycles = state.centeringCycles;
+  centeringSmoothness = state.centeringSmoothness;
+  handPoseRoughness = state.handPoseRoughness;
+  clayHasDropped = state.clayHasDropped;
+  clay.visible = clayHasDropped;
+  clay.position.y = 0.11;
+  clayDropVelocity = 0;
+  previousPalmY = null;
+  handsPaused = false;
+  awaitingRegrasp = false;
+  handsMissingSince = null;
+  stillPoseSince = null;
+  stillPoseReference = null;
+  coningDirection = 0;
+  raiseStrokeDistance = 0;
+  lowerStrokeDistance = 0;
+  stageElement.style.setProperty("--accent", friendColors[index]);
+  document.querySelectorAll(".friend-tab").forEach((button) => {
+    button.classList.toggle("active", Number(button.dataset.friend) === index);
+  });
+  galleryTitleEl.textContent = `흙 기록 · ${friendNames[index]}`;
+  mouthStatusEl.textContent = faceLandmarker
+    ? "입을 벌리면 흙 모양을 저장해요"
+    : "입 인식 모델 준비 중";
+  renderRecords();
+  setCoach(
+    "중심잡기",
+    `${friendNames[index]} 연습 탭`,
+    "양손으로 흙을 감싸고 천천히 올렸다가 내려보세요.",
+  );
+}
+
+document.querySelectorAll(".friend-tab").forEach((button) => {
+  button.addEventListener("click", () =>
+    selectFriend(Number(button.dataset.friend)),
+  );
+});
+
+document.querySelector("#welcome-start").addEventListener("click", () => {
+  welcomeHomeEl.hidden = true;
+  profileSelectViewEl.hidden = false;
+});
+document.querySelector("#profile-back").addEventListener("click", () => {
+  profileSelectViewEl.hidden = true;
+  welcomeHomeEl.hidden = false;
+});
+document.querySelectorAll(".profile-card").forEach((button) => {
+  button.addEventListener("click", () => {
+    selectFriend(Number(button.dataset.profile));
+    welcomeScreenEl.hidden = true;
+    document.querySelectorAll(".friend-tab").forEach((tab) => {
+      tab.setAttribute("aria-current", Number(tab.dataset.friend) === activeFriend ? "page" : "false");
+    });
+  });
+});
+stageElement.style.setProperty("--accent", friendColors[0]);
+renderRecords();
+
+async function loadFaceLandmarker() {
+  const { FaceLandmarker, FilesetResolver } =
+    await import("https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.21/+esm");
+  const vision = await FilesetResolver.forVisionTasks(
+    "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.21/wasm",
+  );
+  return FaceLandmarker.createFromOptions(vision, {
+    baseOptions: {
+      modelAssetPath:
+        "https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task",
+      delegate: "CPU",
+    },
+    runningMode: "VIDEO",
+    numFaces: 1,
+    outputFaceBlendshapes: true,
+  });
+}
+
+function captureClayOnly(score) {
+  const source = renderer.domElement;
+  const side = Math.floor(Math.min(source.width * 0.52, source.height * 0.84));
+  if (side < 32) return null;
+  const center = new THREE.Vector3(
+    clay.position.x,
+    clay.position.y + (0.08 + clayHeight * 0.54) * clay.scale.y,
+    clay.position.z,
+  ).project(camera3d);
+  const centerX = (center.x * 0.5 + 0.5) * source.width;
+  const centerY = (-center.y * 0.5 + 0.5) * source.height;
+  const sx = Math.max(
+    0,
+    Math.min(source.width - side, Math.round(centerX - side / 2)),
+  );
+  const sy = Math.max(
+    0,
+    Math.min(source.height - side, Math.round(centerY - side / 2)),
+  );
+  const thumbnail = document.createElement("canvas");
+  thumbnail.width = 360;
+  thumbnail.height = 360;
+  const thumbnailContext = thumbnail.getContext("2d");
+  try {
+    wheel.visible = false;
+    renderer.render(scene, camera3d);
+    thumbnailContext.drawImage(
+      source,
+      sx,
+      sy,
+      side,
+      side,
+      0,
+      0,
+      thumbnail.width,
+      thumbnail.height,
+    );
+    // Add the score to the saved image while leaving the wheel out of the crop.
+    thumbnailContext.fillStyle = "rgba(18, 15, 13, 0.82)";
+    thumbnailContext.beginPath();
+    thumbnailContext.roundRect(246, 14, 100, 42, 20);
+    thumbnailContext.fill();
+    thumbnailContext.fillStyle = friendColors[activeFriend];
+    thumbnailContext.font = "700 20px system-ui, sans-serif";
+    thumbnailContext.textAlign = "center";
+    thumbnailContext.textBaseline = "middle";
+    thumbnailContext.fillText(`${score}점`, 296, 35);
+    wheel.visible = true;
+    renderer.render(scene, camera3d);
+    return thumbnail.toDataURL("image/png");
+  } catch (error) {
+    wheel.visible = true;
+    console.error("흙 사진 저장 실패:", error);
+    return null;
+  }
+}
+
+function getPracticeScore() {
+  const cycleProgress = THREE.MathUtils.clamp(centeringCycles / 10, 0, 1);
+  const postureQuality = 1 - THREE.MathUtils.clamp(handPoseRoughness, 0, 1);
+  const completedProgress = cycleProgress * postureQuality;
+  return THREE.MathUtils.clamp(Math.round(30 + completedProgress * 70), 0, 100);
+}
+
+function recordClaySnapshot() {
+  if (!clayHasDropped || !clay.visible) {
+    mouthStatusEl.textContent =
+      "양손을 보여주고 올렸다 내려 흙을 만든 뒤 기록할 수 있어요.";
+    return;
+  }
+  const score = getPracticeScore();
+  const image = captureClayOnly(score);
+  if (!image) {
+    mouthStatusEl.textContent =
+      "흙 사진을 만들지 못했어요. 다시 시도해 주세요.";
+    return;
+  }
+  const time = new Date().toLocaleTimeString("ko-KR", {
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+  recordsByFriend[activeFriend].unshift({ image, time, score });
+  recordsByFriend[activeFriend] = recordsByFriend[activeFriend].slice(0, 10);
+  persistRecords();
+  renderRecords();
+  mouthStatusEl.textContent = `${friendNames[activeFriend]} 흙 모양을 ${score}점으로 저장했어요`;
+}
+
+let wireCutStartedAt = 0;
+let wireCutActive = false;
+const wireMaterial = new THREE.MeshStandardMaterial({
+  color: 0xd8d0c4,
+  metalness: 0.72,
+  roughness: 0.24,
+});
+const wireGroup = new THREE.Group();
+const wireLine = new THREE.Mesh(
+  new THREE.CylinderGeometry(0.012, 0.012, 2.75, 8),
+  wireMaterial,
+);
+wireLine.rotation.z = Math.PI / 2;
+wireLine.position.set(-0.9, 0.25, 0);
+wireGroup.add(wireLine);
+// Short grips at both ends make the taut cutting wire readable as a tool.
+for (const side of [-1, 1]) {
+  const grip = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.025, 0.025, 0.34, 8),
+    new THREE.MeshStandardMaterial({ color: 0x5a4638, roughness: 0.7 }),
+  );
+  grip.rotation.z = Math.PI / 2;
+  grip.position.set(-0.9 + side * 1.53, 0.25, 0);
+  wireGroup.add(grip);
+}
+wireGroup.visible = false;
+scene.add(wireGroup);
+
+function finishWireCut() {
+  clayHasDropped = false;
+  clay.visible = false;
+  clay.position.y = 0.11;
+  clayDropVelocity = 0;
+  clayRadius = 0.72;
+  targetRadius = 0.72;
+  clayHeight = 1.05;
+  targetHeight = 1.05;
+  liftAmount = 0;
+  previousPalmY = null;
+  coningDirection = 0;
+  raiseStrokeDistance = 0;
+  lowerStrokeDistance = 0;
+  centeringCycles = 0;
+  centeringSmoothness = 0;
+  handPoseRoughness = 0;
+  saveFriendState();
+  wireCutActive = false;
+  wireGroup.visible = false;
+  sliceFeedbackUntil = performance.now() + 1700;
+  setCoach(
+    "줄칼로 자르기",
+    "줄칼이 흙 밑을 지나갔어요",
+    "새 흙을 만들려면 양손을 함께 올렸다가 내려주세요.",
+  );
+}
+
+function startWireCut() {
+  if (!active || !clayHasDropped || !clay.visible || wireCutActive) return;
+  wireCutActive = true;
+  wireCutStartedAt = performance.now();
+  wireGroup.visible = true;
+  wireGroup.position.z = -0.95;
+  setCoach(
+    "줄칼로 자르기",
+    "줄칼을 흙 밑으로 통과시키는 중이에요",
+    "물레판 가까이에서 팽팽한 줄이 흙을 가로질러 지나가요.",
+  );
+}
+
+window.addEventListener("keydown", (event) => {
+  if (event.key !== "Enter" || event.repeat) return;
+  event.preventDefault();
+  startWireCut();
+});
+
+function updateWireCut() {
+  if (!wireCutActive) return;
+  const progress = THREE.MathUtils.clamp(
+    (performance.now() - wireCutStartedAt) / 1100,
+    0,
+    1,
+  );
+  // The taut wire travels from the far side of the spinning wheel toward the viewer.
+  wireGroup.position.z = THREE.MathUtils.lerp(-0.95, 0.95, progress);
+  wireGroup.rotation.y = Math.sin(progress * Math.PI) * 0.08;
+  if (progress >= 1) finishWireCut();
+}
+
+function updateMouthTracking() {
+  if (
+    !faceLandmarker ||
+    !active ||
+    !video ||
+    video.readyState < 2 ||
+    faceInferenceBusy
+  )
+    return;
+  const now = performance.now();
+  if (now - lastFaceInference < 130 || video.currentTime === lastFaceVideoTime)
+    return;
+  lastFaceInference = now;
+  lastFaceVideoTime = video.currentTime;
+  faceInferenceBusy = true;
+  try {
+    const result = faceLandmarker.detectForVideo(video, now);
+    const categories = result.faceBlendshapes?.[0]?.categories || [];
+    const jawOpen =
+      categories.find((item) => item.categoryName === "jawOpen")?.score || 0;
+    if (!mouthIsOpen && jawOpen >= 0.48) {
+      mouthIsOpen = true;
+      if (now - lastMouthCapture > 900) {
+        recordClaySnapshot();
+        lastMouthCapture = now;
+      }
+    } else if (mouthIsOpen && jawOpen < 0.26) {
+      mouthIsOpen = false;
+      mouthStatusEl.textContent = "입을 벌리면 흙 모양을 저장해요";
+    }
+  } catch (error) {
+    console.warn("입 벌림 인식 중 오류:", error);
+  } finally {
+    faceInferenceBusy = false;
+  }
+}
+
+function startP5Camera() {
+  return new Promise((resolve, reject) => {
+    if (capture && video) {
+      video.play().then(resolve).catch(reject);
+      return;
+    }
+    if (!window.p5) {
+      reject(new Error("p5.js를 불러오지 못했어요."));
+      return;
+    }
+    const timeout = setTimeout(
+      () => reject(new Error("카메라 시작 시간이 초과됐어요.")),
+      15000,
+    );
+    try {
+      p5Camera = new window.p5((p) => {
+        p.setup = () => {
+          p.noCanvas();
+          capture = p.createCapture(p.VIDEO, () => {
+            video = capture.elt;
+            video.id = "camera";
+            video.playsInline = true;
+            video.muted = true;
+            capture.parent(stageElement);
+            stageElement.appendChild(video);
+            video.style.display = "block";
+            capture.size(640, 480);
+            // Let the stylesheet set the reduced camera viewport size.
+            video.style.removeProperty("width");
+            video.style.removeProperty("height");
+
+            const ready = async () => {
+              try {
+                await video.play();
+                clearTimeout(timeout);
+                resolve();
+              } catch (error) {
+                clearTimeout(timeout);
+                reject(error);
+              }
+            };
+            if (video.readyState >= 2) ready();
+            else video.addEventListener("loadeddata", ready, { once: true });
+          });
+        };
+      }, stageElement);
+    } catch (error) {
+      clearTimeout(timeout);
+      reject(error);
+    }
+  });
+}
+
+function loadHandPoseModel() {
+  return new Promise((resolve, reject) => {
+    let settled = false;
+    const finish = (model) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      resolve(model);
+    };
+    const fail = (error) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      reject(
+        error instanceof Error
+          ? error
+          : new Error(String(error || "모델 로드 실패")),
+      );
+    };
+    const timer = setTimeout(
+      () =>
+        fail(
+          new Error(
+            "손 추적 모델 로드가 30초 넘게 걸렸어요. 페이지를 새로고침하고 다시 시작해 주세요.",
+          ),
+        ),
+      30000,
+    );
+    try {
+      const pending = ml5.handPose({ maxHands: 2 }, (model, error) => {
+        if (error) fail(error);
+        else if (model) finish(model);
+      });
+      if (pending && typeof pending.then === "function")
+        pending.then(finish).catch(fail);
+    } catch (error) {
+      fail(error);
+    }
+  });
+}
+
+function coachHands() {
+  const tracked = hands
+    .map((hand) => ({ hand, center: palm(hand) }))
+    .filter((item) => item.center)
+    .map((item) => ({ ...item, shape: handShape(item.hand, item.center) }));
+  // A partial or lost detection must not pull the clay toward a default shape.
+  // Keep the last complete two-hand pressure map until both hands return.
+  if (tracked.length >= 2 && !handsPaused && !awaitingRegrasp) {
+    handFeatures = tracked.map((item) => item.shape);
+  } else if (!clayHasDropped) {
+    handFeatures = tracked.map((item) => item.shape);
+  }
+  if (tracked.length >= 2 && !handsPaused && !awaitingRegrasp) {
+    const centers = tracked
+      .slice(0, 2)
+      .map((item) => item.center)
+      .sort((a, b) => a.x - b.x);
+    const pairGap = centers[1].x - centers[0].x;
+    const levelError = THREE.MathUtils.clamp(
+      (Math.abs(centers[1].y - centers[0].y) - 0.035) / 0.22,
+      0,
+      1,
+    );
+    const gapError = THREE.MathUtils.clamp(Math.abs(pairGap - 0.32) / 0.28, 0, 1);
+    const midpoint = (centers[0].x + centers[1].x) / 2;
+    const centerError = THREE.MathUtils.clamp(Math.abs(midpoint - 0.5) / 0.3, 0, 1);
+    const curls = tracked.flatMap((item) => item.shape.fingers.map((finger) => finger.curl));
+    const averageCurl = curls.length
+      ? curls.reduce((sum, curl) => sum + curl, 0) / curls.length
+      : 0.42;
+    const fingerError = THREE.MathUtils.clamp(Math.abs(averageCurl - 0.42) / 0.55, 0, 1);
+    const poseError = THREE.MathUtils.clamp(
+      levelError * 0.3 + gapError * 0.24 + centerError * 0.18 + fingerError * 0.28,
+      0,
+      1,
+    );
+    // Track the user's hand form continuously, from the first centering cycle.
+    const smoothing = poseError > handPoseRoughness ? 0.055 : 0.035;
+    handPoseRoughness += (poseError - handPoseRoughness) * smoothing;
+    const cycleProgress = THREE.MathUtils.clamp(centeringCycles / 10, 0, 1);
+    const postureQuality = 1 - THREE.MathUtils.clamp(handPoseRoughness, 0, 1);
+    const progressTarget = cycleProgress * postureQuality;
+    const progressSmoothing = progressTarget < centeringSmoothness ? 0.12 : 0.055;
+    centeringSmoothness += (progressTarget - centeringSmoothness) * progressSmoothing;
+  }
+  statusEl.textContent =
+    lastDetectionTime === 0
+      ? "카메라 켜짐 · 손 추적 모델 시작 중"
+      : `카메라 켜짐 · 모델 검출 ${rawHandCount} · 좌표 사용 ${tracked.length}/2`;
+  if (tracked.length < 2 || !video.videoWidth || !video.videoHeight) {
+    previousPalmY = null;
+    stillPoseSince = null;
+    stillPoseReference = null;
+    if (clayHasDropped) {
+      const now = performance.now();
+      if (handsMissingSince === null) handsMissingSince = now;
+      if (now - handsMissingSince >= 450) {
+        handsPaused = false;
+        awaitingRegrasp = true;
+        stillPoseSince = null;
+        stillPoseReference = null;
+      }
+      setCoach(
+        "손 위치 확인",
+        awaitingRegrasp
+          ? "양손을 다시 보여주고 흙을 감싸주세요"
+          : "화면에서 손이 사라져도 흙 모양은 유지돼요",
+        awaitingRegrasp
+          ? "양손으로 흙을 감싸면 마지막 모양에서 이어서 연습할 수 있어요."
+          : "양손이 다시 보이면 이어서 연습할 수 있어요.",
+      );
+    } else {
+      handsPaused = false;
+      awaitingRegrasp = false;
+      handsMissingSince = null;
+      stillPoseSince = null;
+      stillPoseReference = null;
+      setCoach(
+        "흙 올리기",
+        "양손을 올렸다 내려 물레판에 흙을 올려주세요",
+        "양손 전체를 카메라에 보여준 뒤 함께 천천히 올렸다가 내려보세요.",
+      );
+    }
+    return;
+  }
+  const now = performance.now();
+  if (handsMissingSince !== null && now - handsMissingSince >= 450) {
+    awaitingRegrasp = true;
+    handsPaused = false;
+    previousPalmY = null;
+    stillPoseSince = null;
+    stillPoseReference = null;
+  }
+  handsMissingSince = null;
+  const pair = tracked
+    .slice(0, 2)
+    .map((item) => item.center)
+    .sort((a, b) => a.x - b.x);
+  const [left, right] = pair;
+  const gap = pair.length > 1 ? Math.abs(right.x - left.x) : 0.25;
+  const avgY = pair.reduce((sum, point) => sum + point.y, 0) / pair.length;
+  const levelDiff = pair.length > 1 ? Math.abs(left.y - right.y) : 0;
+  if (![gap, avgY, levelDiff].every(Number.isFinite)) {
+    previousPalmY = null;
+    return;
+  }
+
+  if (awaitingRegrasp) {
+    const handsWrapClay = gap >= 0.17 && gap <= 0.48 && levelDiff <= 0.2;
+    if (!handsWrapClay) {
+      previousPalmY = null;
+      setCoach(
+        "흙 다시 잡기",
+        "양손으로 흙을 감싸주세요",
+        "양손을 흙 양옆에 두고 높이를 비슷하게 맞추면 연습이 이어져요.",
+      );
+      return;
+    }
+    awaitingRegrasp = false;
+    handsPaused = false;
+    stillPoseSince = null;
+    stillPoseReference = null;
+    previousPalmY = avgY;
+    raiseStrokeDistance = 0;
+    lowerStrokeDistance = 0;
+  }
+
+  if (clayHasDropped && !handsPaused) {
+    const orderedHands = tracked
+      .slice(0, 2)
+      .sort((a, b) => a.center.x - b.center.x);
+    const poseSample = orderedHands.flatMap((item) => [
+      item.center.x,
+      item.center.y,
+      ...item.shape.fingers.flatMap((finger) => [finger.curl, finger.height]),
+      item.shape.pinch,
+      item.shape.pinchHeight,
+    ]);
+    const samePose =
+      stillPoseReference &&
+      poseSample.length === stillPoseReference.length &&
+      poseSample.every(
+        (value, index) =>
+          Math.abs(value - stillPoseReference[index]) <=
+          (index < 4 ? 0.022 : 0.12),
+      );
+    if (!samePose) {
+      stillPoseReference = poseSample;
+      stillPoseSince = now;
+    } else if (stillPoseSince !== null && now - stillPoseSince >= 3000) {
+      handsPaused = true;
+      previousPalmY = null;
+      setCoach(
+        "잠시 멈춤",
+        "3초 동안 손 자세가 유지되어 흙을 고정했어요",
+        "다시 연습하려면 양손을 화면 밖으로 내렸다가 흙을 감싸주세요.",
+      );
+      return;
+    }
+  } else if (handsPaused) {
+    setCoach(
+      "잠시 멈춤",
+      "흙 모양이 고정되어 있어요",
+      "양손을 화면 밖으로 내렸다가 다시 흙을 감싸면 이어서 연습할 수 있어요.",
+    );
+    return;
+  }
+
+  // 손 높이 변화는 현재 위치를 따라가되, 잠금 상태에서는 흙을 그대로 유지한다.
+  // 위로 손을 옮기면 높아지고, 내리면 다시 낮아진다.
+  if (previousPalmY !== null) {
+    const upward = previousPalmY - avgY;
+    liftAmount = THREE.MathUtils.clamp(liftAmount + upward * 3, 0, 1);
+    if (coningDirection === 0) {
+      if (upward > 0) raiseStrokeDistance += upward;
+      else if (upward < 0)
+        raiseStrokeDistance = Math.max(0, raiseStrokeDistance + upward * 1.5);
+      if (raiseStrokeDistance >= 0.055) {
+        coningDirection = 1;
+        lowerStrokeDistance = 0;
+      }
+    } else {
+      if (upward < 0) lowerStrokeDistance -= upward;
+      else if (upward > 0)
+        lowerStrokeDistance = Math.max(0, lowerStrokeDistance - upward * 1.5);
+      if (lowerStrokeDistance >= 0.055) {
+        centeringCycles++;
+        if (!clayHasDropped && tracked.length >= 2) {
+          clayHasDropped = true;
+          handsPaused = false;
+          awaitingRegrasp = false;
+          handsMissingSince = null;
+          stillPoseSince = null;
+          stillPoseReference = null;
+          clay.visible = true;
+          clay.position.y = 1.8;
+          clayDropVelocity = 0;
+          saveFriendState();
+        }
+        coningDirection = 0;
+        raiseStrokeDistance = 0;
+        lowerStrokeDistance = 0;
+      }
+    }
+  }
+  previousPalmY = avgY;
+
+  if (performance.now() < sliceFeedbackUntil) {
+    setCoach(
+      "흙 올리기",
+      "양손을 올렸다 내려 물레판에 흙을 올려주세요",
+      "양손을 함께 올렸다가 내려 새 흙을 만들어요.",
+    );
+    return;
+  }
+
+  // 손 사이 간격과 현재 손 높이에 맞춰 흙의 전체 폭과 높이도 연속적으로 반응.
+  targetRadius = THREE.MathUtils.clamp(0.48 + gap * 1.55, 0.52, 1.12);
+  // Track the live palm height directly so lifting and lowering remain unrestricted.
+  targetHeight = THREE.MathUtils.clamp(0.85 + (0.8 - avgY) * 2.5, 0.82, 2.4);
+
+  if (!clayHasDropped) {
+    phase = "load";
+    setCoach(
+      "흙 올리기",
+      "양손을 올렸다 내려 물레판에 흙을 올려주세요",
+      "양손 전체를 카메라에 보여준 뒤 함께 천천히 올렸다가 내려보세요.",
+    );
+    return;
+  }
+
+  if (levelDiff > 0.12) {
+    phase = "wrap";
+    setCoach(
+      "흙 감싸기",
+      "양손 높이를 비슷하게 맞춰주세요",
+      "양쪽에서 흙을 감싸고 손바닥 높이를 나란히 유지해요.",
+    );
+  } else if (gap < 0.17) {
+    phase = "wrap";
+    setCoach(
+      "흙 감싸기",
+      "양손을 조금 더 벌려 흙을 감싸주세요",
+      "손 사이 간격을 천천히 넓혀 흙의 바깥을 받쳐요.",
+    );
+  } else if (gap > 0.48) {
+    phase = "wrap";
+    setCoach(
+      "흙 감싸기",
+      "양손을 흙 가까이 모아주세요",
+      "손이 흙에서 너무 멀어지지 않게 가까이 가져와요.",
+    );
+  } else {
+    phase = "center";
+    const progress = Math.round(centeringSmoothness * 100);
+    setCoach(
+      "중심잡기",
+      coningDirection === 1
+        ? "흙을 올렸어요. 손바닥으로 천천히 눌러 내려보세요"
+        : "양손으로 흙을 감싸고 천천히 올렸다가 내려보세요",
+      `올렸다 내리기를 반복하면 흙이 매끄럽고 중심에 가까워져요 · 중심잡기 ${centeringCycles}회 · 표면 정돈 ${progress}%`,
+    );
+  }
+}
+
+function drawLandmarks() {
+  const stageW = innerWidth,
+    stageH = innerHeight;
+  ctx.clearRect(0, 0, stageW, stageH);
+  if (!video.videoWidth) return;
+  const cameraBox = video.getBoundingClientRect();
+  const w = cameraBox.width,
+    h = cameraBox.height;
+  const scale = Math.max(w / video.videoWidth, h / video.videoHeight);
+  const drawnW = video.videoWidth * scale;
+  const drawnH = video.videoHeight * scale;
+  const offsetX = (w - drawnW) / 2;
+  const offsetY = (h - drawnH) / 2;
+  const connections = [
+    [0, 1],
+    [1, 2],
+    [2, 3],
+    [3, 4],
+    [0, 5],
+    [5, 6],
+    [6, 7],
+    [7, 8],
+    [5, 9],
+    [9, 10],
+    [10, 11],
+    [11, 12],
+    [9, 13],
+    [13, 14],
+    [14, 15],
+    [15, 16],
+    [13, 17],
+    [17, 18],
+    [18, 19],
+    [19, 20],
+    [17, 0],
+  ];
+  for (const hand of hands) {
+    const pts = pointsFor(hand);
+    if (pts.length < 21) continue;
+    const point = (p) => {
+      const n = normalizedPoint(hand, p);
+      if (!n) return { x: NaN, y: NaN };
+      return {
+        x: cameraBox.left + w - (offsetX + n.x * video.videoWidth * scale),
+        y: cameraBox.top + offsetY + n.y * video.videoHeight * scale,
+      };
+    };
+    ctx.strokeStyle = "rgba(236, 191, 150, .8)";
+    ctx.lineWidth = 2.5;
+    for (const [a, b] of connections) {
+      if (
+        readAxis(pts[a], "x") === null ||
+        readAxis(pts[a], "y") === null ||
+        readAxis(pts[b], "x") === null ||
+        readAxis(pts[b], "y") === null
+      )
+        continue;
+      const p1 = point(pts[a]),
+        p2 = point(pts[b]);
+      ctx.beginPath();
+      ctx.moveTo(p1.x, p1.y);
+      ctx.lineTo(p2.x, p2.y);
+      ctx.stroke();
+    }
+    for (let i = 0; i < pts.length; i++) {
+      const p = pts[i];
+      if (readAxis(p, "x") === null || readAxis(p, "y") === null) continue;
+      const q = point(p);
+      const fingertip = [4, 8, 12, 16, 20].includes(i);
+      const radius = fingertip ? 6 : 4.5;
+      ctx.beginPath();
+      ctx.fillStyle = fingertip ? "#ffd08a" : "#9be4a6";
+      ctx.arc(q.x, q.y, radius, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.strokeStyle = "rgba(15, 20, 16, .9)";
+      ctx.lineWidth = 1.5;
+      ctx.arc(q.x, q.y, radius, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+  }
+}
+
+function animate() {
+  requestAnimationFrame(animate);
+  if (active) {
+    coachHands();
+    drawLandmarks();
+    updateMouthTracking();
+  }
+  clayRadius += (targetRadius - clayRadius) * 0.09;
+  clayHeight += (targetHeight - clayHeight) * 0.22;
+  updateWireCut();
+  if (cutHintEl)
+    cutHintEl.classList.toggle(
+      "visible",
+      clayHasDropped && active && !wireCutActive,
+    );
+  if (clayHasDropped && clay.position.y > 0.11) {
+    clayDropVelocity = Math.min(0.24, clayDropVelocity + 0.012);
+    clay.position.y = Math.max(0.11, clay.position.y - clayDropVelocity);
+  }
+  wheelAngle += friendWheelSpeeds[activeFriend];
+  updateClay();
+  renderer.render(scene, camera3d);
+}
+animate();
+
+startButton.addEventListener("click", async () => {
+  startButton.disabled = true;
+  statusEl.textContent = "카메라 시작 중…";
+  errorEl.style.display = "none";
+  try {
+    await startP5Camera();
+    statusEl.textContent = "카메라 켜짐 · 손 추적 모델 로딩 중 (최대 30초)";
+    handPose = await loadHandPoseModel();
+    // Match the p5 MediaElement input used by the working ml5 sketch.
+    handPose.detectStart(capture, (results) => {
+      lastDetectionTime = performance.now();
+      hands = Array.isArray(results)
+        ? results
+        : Array.isArray(results?.hands)
+          ? results.hands
+          : [];
+      rawHandCount = hands.length;
+    });
+    active = true;
+    statusEl.textContent = "카메라 켜짐 · 양손을 화면에 보여주세요";
+    startButton.textContent = "카메라 켜짐";
+    mouthStatusEl.textContent = "입 인식 모델을 불러오는 중…";
+    loadFaceLandmarker()
+      .then((model) => {
+        faceLandmarker = model;
+        mouthStatusEl.textContent = "입을 벌리면 흙 모양을 저장해요";
+      })
+      .catch((error) => {
+        console.error("입 인식 모델 로드 실패:", error);
+        mouthStatusEl.textContent =
+          "입 인식 모델을 불러오지 못했어요. 네트워크를 확인해 주세요.";
+      });
+  } catch (err) {
+    console.error(err);
+    errorEl.textContent =
+      "카메라 또는 손 추적 모델을 시작하지 못했어요. localhost나 HTTPS 주소로 열었는지, 브라우저에서 카메라 권한을 허용했는지 확인해 주세요. 자세한 오류: " +
+      (err.message || err);
+    errorEl.style.display = "block";
+    statusEl.textContent = "시작에 실패했어요";
+    startButton.disabled = false;
+  }
+});
+
+document.querySelector("#reset").addEventListener("click", () => {
+  previousPalmY = null;
+  liftAmount = 0;
+  coningDirection = 0;
+  raiseStrokeDistance = 0;
+  lowerStrokeDistance = 0;
+  centeringCycles = 0;
+  centeringSmoothness = 0;
+  handPoseRoughness = 0;
+  clayHasDropped = false;
+  handsPaused = false;
+  awaitingRegrasp = false;
+  handsMissingSince = null;
+  stillPoseSince = null;
+  stillPoseReference = null;
+  clay.visible = false;
+  clay.position.y = 0.11;
+  clayDropVelocity = 0;
+  swipeTrack = null;
+  targetRadius = 0.72;
+  targetHeight = 1.05;
+  saveFriendState();
+  setCoach(
+    "준비",
+    `${friendNames[activeFriend]} 연습을 다시 시작해요`,
+    "흙을 감싸고, 양손을 함께 위로 끌어올렸다가 천천히 내려보세요.",
+  );
+});

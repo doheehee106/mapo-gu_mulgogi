@@ -1,0 +1,477 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>손으로 빚는 가상 물레</title>
+    <style>
+      :root {
+        color-scheme: dark;
+        font-family:
+          system-ui,
+          -apple-system,
+          BlinkMacSystemFont,
+          "Apple SD Gothic Neo",
+          sans-serif;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        background: #171615;
+        color: #fff;
+        overflow: hidden;
+      }
+      #stage {
+        --accent: #e8b88a;
+        position: relative;
+        width: 100vw;
+        height: 100vh;
+        min-height: 420px;
+        background: radial-gradient(
+          ellipse at 50% 66%,
+          color-mix(in srgb, var(--accent) 24%, #514943) 0,
+          #282522 44%,
+          #171615 80%
+        );
+        overflow: hidden;
+      }
+      #overlay,
+      #three {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+      }
+      #camera {
+        position: absolute;
+        z-index: 0;
+        left: 7vw;
+        top: 10vh;
+        width: 62vw;
+        height: 80vh;
+        object-fit: cover;
+        transform: scaleX(-1);
+        opacity: 0.48;
+        border-radius: 18px;
+      }
+      #overlay {
+        z-index: 1;
+        pointer-events: none;
+      }
+      #three {
+        z-index: 2;
+        pointer-events: none;
+      }
+      #three canvas {
+        display: block;
+        width: 100%;
+        height: 100%;
+      }
+      .topbar {
+        position: absolute;
+        z-index: 5;
+        inset: 0 24vw auto 0;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        padding: 18px 22px;
+        background: linear-gradient(#141312dd, #14131200);
+      }
+      h1 {
+        margin: 0;
+        font-size: clamp(17px, 2.4vw, 24px);
+        font-weight: 700;
+        letter-spacing: -0.03em;
+      }
+      #status {
+        color: #ded5ca;
+        font-size: 13px;
+      }
+      .panel {
+        position: absolute;
+        z-index: 5;
+        left: calc(7vw + 14px);
+        top: calc(10vh + 14px);
+        width: min(330px, calc(62vw - 28px));
+        padding: 11px 14px;
+        border: 1px solid #ffffff25;
+        border-radius: 14px;
+        background: #191715d9;
+        backdrop-filter: blur(12px);
+      }
+      #step {
+        color: var(--accent);
+        font-size: 11px;
+        font-weight: 700;
+        letter-spacing: 0.08em;
+      }
+      #message {
+        margin: 4px 0 6px;
+        font-size: 14px;
+        font-weight: 650;
+      }
+      #detail {
+        margin: 0;
+        color: #c4bcb4;
+        font-size: 11px;
+        line-height: 1.4;
+      }
+      #cut-hint {
+        position: absolute;
+        z-index: 4;
+        left: 39vw;
+        top: 80vh;
+        transform: translateX(-50%);
+        padding: 6px 12px;
+        border-radius: 999px;
+        color: #fff;
+        background: #17161585;
+        text-shadow: 0 1px 4px #000;
+        font-size: 13px;
+        font-weight: 650;
+        letter-spacing: 0.01em;
+        opacity: 0;
+        transition: opacity 0.22s ease;
+        pointer-events: none;
+        white-space: nowrap;
+      }
+      #cut-hint.visible {
+        opacity: 1;
+      }
+      .controls {
+        position: absolute;
+        z-index: 6;
+        right: calc(24vw + 18px);
+        bottom: 78px;
+        display: flex;
+        gap: 9px;
+      }
+      .gallery {
+        position: absolute;
+        z-index: 7;
+        inset: 0 0 0 auto;
+        width: 24vw;
+        min-width: 225px;
+        padding: 74px 14px 16px;
+        background: linear-gradient(
+          160deg,
+          color-mix(in srgb, var(--accent) 16%, #191715) 0%,
+          #191715f2 36%,
+          #141312f7 100%
+        );
+        border-left: 1px solid #ffffff20;
+        overflow: hidden;
+      }
+      .gallery h2 {
+        margin: 0 0 5px;
+        font-size: 17px;
+        color: var(--accent);
+      }
+      .gallery-hint {
+        margin: 0 0 13px;
+        font-size: 12px;
+        line-height: 1.45;
+        color: #c4bcb4;
+      }
+      #mouth-status {
+        display: block;
+        margin-top: 5px;
+        color: var(--accent);
+      }
+      #record-list {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        align-content: start;
+        gap: 5px;
+        max-height: calc(100% - 72px);
+        overflow: auto;
+        padding-right: 3px;
+      }
+      .record-card {
+        position: relative;
+        aspect-ratio: 1;
+        overflow: hidden;
+        margin: 0;
+        padding: 0;
+        border: 1px solid #ffffff22;
+        border-radius: 5px;
+        background: #171615;
+      }
+      .record-card img {
+        display: block;
+        width: 100%;
+        height: 100%;
+        object-fit: contain;
+        background: radial-gradient(
+          circle,
+          color-mix(in srgb, var(--accent) 18%, #302a26),
+          #171615 72%
+        );
+      }
+      .record-card figcaption {
+        position: absolute;
+        inset: auto 0 0;
+        padding: 12px 4px 4px;
+        color: #fff;
+        font-size: 9px;
+        line-height: 1;
+        background: linear-gradient(transparent, #000b);
+      }
+      .record-delete {
+        position: absolute;
+        z-index: 2;
+        top: 3px;
+        right: 3px;
+        display: grid;
+        place-items: center;
+        width: 22px;
+        height: 22px;
+        padding: 0;
+        border: 1px solid #ffffff70;
+        border-radius: 50%;
+        color: #fff;
+        background: #171615c9;
+        font-size: 17px;
+        line-height: 1;
+      }
+      .record-delete:hover {
+        background: #a74242;
+      }
+      .empty-records {
+        color: #aaa198;
+        font-size: 12px;
+        line-height: 1.5;
+      }
+      .friend-tabs {
+        position: absolute;
+        z-index: 8;
+        left: 0;
+        bottom: 12px;
+        width: 76vw;
+        display: flex;
+        justify-content: center;
+        gap: 8px;
+      }
+      .friend-tab {
+        min-width: 82px;
+        padding: 10px 14px;
+        color: #fff;
+        background: #ffffff18;
+        border: 1px solid #ffffff35;
+      }
+      .friend-tab.active {
+        color: #201a16;
+        background: var(--accent);
+        border-color: var(--accent);
+      }
+
+      button {
+        border: 0;
+        border-radius: 999px;
+        padding: 12px 18px;
+        color: #201a16;
+        background: var(--accent);
+        font: inherit;
+        font-size: 14px;
+        font-weight: 700;
+        cursor: pointer;
+      }
+      button.secondary {
+        color: #fff;
+        background: #ffffff20;
+        border: 1px solid #ffffff35;
+      }
+      #error {
+        position: absolute;
+        z-index: 10;
+        left: 50%;
+        top: 50%;
+        transform: translate(-50%, -50%);
+        width: min(520px, calc(100vw - 36px));
+        padding: 20px;
+        border-radius: 14px;
+        background: #201b18f2;
+        color: #fff;
+        line-height: 1.6;
+        display: none;
+      }
+      .welcome-screen {
+        position: absolute;
+        z-index: 30;
+        inset: 0;
+        display: grid;
+        place-items: center;
+        padding: 28px;
+        background:
+          radial-gradient(ellipse at 50% 64%, #67503d55 0, transparent 45%),
+          linear-gradient(180deg, #0b0b0cf2 0%, #101011eb 55%, #080809f7 100%);
+        text-align: center;
+      }
+      .welcome-screen[hidden],
+      .welcome-view[hidden] { display: none; }
+      .welcome-view { width: min(1060px, 94vw); animation: welcome-in .35s ease both; }
+      @keyframes welcome-in {
+        from { opacity: 0; transform: translateY(12px); }
+        to { opacity: 1; transform: translateY(0); }
+      }
+      .welcome-kicker { margin: 0 0 18px; color: #e8b88a; font-size: 13px; font-weight: 750; letter-spacing: .22em; }
+      .welcome-title { margin: 0; color: #fff; font-size: clamp(38px, 7vw, 76px); font-weight: 820; letter-spacing: -.065em; line-height: 1.08; text-shadow: 0 8px 36px #0009; }
+      .welcome-copy { margin: 20px 0 0; color: #c7c3bf; font-size: clamp(14px, 1.8vw, 18px); }
+      .welcome-start { min-width: 190px; margin-top: 38px; padding: 14px 28px; border-radius: 8px; color: #181614; background: #f4f1ed; font-size: 16px; transition: transform .18s ease, background .18s ease; }
+      .welcome-start:hover { transform: scale(1.04); background: #fff; }
+      .profile-title { margin: 0 0 12px; font-size: clamp(30px, 4.8vw, 52px); font-weight: 700; letter-spacing: -.05em; }
+      .profile-subtitle { margin: 0 0 38px; color: #aaa6a2; font-size: 15px; }
+      .profile-grid { display: flex; justify-content: center; align-items: flex-start; gap: clamp(12px, 2.2vw, 28px); }
+      .profile-card { width: clamp(78px, 13vw, 150px); min-width: 0; padding: 0; color: #aaa6a2; background: transparent; border: 0; border-radius: 0; font-size: clamp(12px, 1.5vw, 17px); font-weight: 600; transition: color .18s ease, transform .18s ease; }
+      .profile-avatar { display: grid; place-items: center; width: 100%; aspect-ratio: 1; margin-bottom: 12px; overflow: hidden; border: 3px solid transparent; border-radius: 10px; background: linear-gradient(145deg, var(--profile-color), color-mix(in srgb, var(--profile-color) 38%, #171615)); box-shadow: 0 14px 30px #0006; transition: border-color .18s ease, filter .18s ease; }
+      .profile-glyph { color: #ffffffed; font-size: clamp(36px, 6vw, 70px); font-weight: 800; letter-spacing: -.08em; text-shadow: 0 4px 16px #0005; }
+      .profile-card:hover, .profile-card:focus-visible { color: #fff; transform: scale(1.06); outline: none; }
+      .profile-card:hover .profile-avatar, .profile-card:focus-visible .profile-avatar { border-color: #fff; filter: brightness(1.12); }
+      .profile-back { margin-top: 42px; padding: 10px 22px; border: 1px solid #ffffff50; border-radius: 6px; color: #ddd; background: #ffffff0c; }
+      .profile-back:hover { background: #ffffff20; }
+      @media (max-width: 560px) {
+        .welcome-screen { padding: 18px; }
+        .profile-grid { flex-wrap: wrap; max-width: 390px; margin: auto; gap: 18px 14px; }
+        .profile-card { width: min(23vw, 108px); }
+        .profile-avatar { margin-bottom: 8px; border-radius: 8px; }
+        .profile-subtitle { margin-bottom: 28px; }
+        .profile-back { margin-top: 28px; }
+      }
+      @media (max-width: 720px) {
+        #camera {
+          left: 7vw;
+          top: 7vh;
+          width: 58vw;
+          height: 68vh;
+        }
+        .gallery {
+          width: 28vw;
+          min-width: 112px;
+          padding: 78px 8px 8px;
+        }
+        .gallery h2 {
+          font-size: 14px;
+        }
+        #record-list {
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+          gap: 4px;
+        }
+        .friend-tabs {
+          width: 100vw;
+          gap: 4px;
+          bottom: 8px;
+        }
+        .friend-tab {
+          min-width: 0;
+          padding: 8px 10px;
+          font-size: 12px;
+        }
+        .topbar {
+          right: 28vw;
+          align-items: flex-start;
+          flex-direction: column;
+          padding: 12px;
+        }
+        #status {
+          font-size: 11px;
+        }
+        .panel {
+          top: calc(7vh + 8px);
+          left: calc(7vw + 8px);
+          bottom: auto;
+          width: min(270px, calc(58vw - 16px));
+          padding: 8px 10px;
+        }
+        #message {
+          font-size: 12px;
+          margin: 3px 0 5px;
+        }
+        #detail {
+          font-size: 10px;
+        }
+        #cut-hint {
+          left: 38vw;
+          top: 78vh;
+          font-size: 11px;
+        }
+        .controls {
+          right: calc(28vw + 8px);
+          bottom: 60px;
+          gap: 4px;
+        }
+        button {
+          padding: 9px 12px;
+          font-size: 12px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main id="stage">
+      <canvas id="overlay"></canvas>
+      <div id="three"></div>
+      <div class="welcome-screen" id="welcome-screen">
+        <section class="welcome-view" id="welcome-home" aria-labelledby="welcome-title">
+          <p class="welcome-kicker">WHEEL PRACTICE</p>
+          <h2 class="welcome-title" id="welcome-title">집에서 하는 물레연습</h2>
+          <p class="welcome-copy">손의 움직임으로 흙을 빚고, 중심잡기를 연습해보세요.</p>
+          <button type="button" class="welcome-start" id="welcome-start">시작</button>
+        </section>
+        <section class="welcome-view" id="profile-select-view" aria-labelledby="profile-title" hidden>
+          <h2 class="profile-title" id="profile-title">누구의 연습인가요?</h2>
+          <p class="profile-subtitle">연습할 친구를 선택하세요</p>
+          <div class="profile-grid" id="profile-grid">
+            <button type="button" class="profile-card" data-profile="0" style="--profile-color:#d79b68"><span class="profile-avatar"><span class="profile-glyph">1</span></span><span>도희</span></button>
+            <button type="button" class="profile-card" data-profile="1" style="--profile-color:#63ad91"><span class="profile-avatar"><span class="profile-glyph">2</span></span><span>지나</span></button>
+            <button type="button" class="profile-card" data-profile="2" style="--profile-color:#8875c8"><span class="profile-avatar"><span class="profile-glyph">3</span></span><span>세원</span></button>
+            <button type="button" class="profile-card" data-profile="3" style="--profile-color:#4e9fbd"><span class="profile-avatar"><span class="profile-glyph">4</span></span><span>가연</span></button>
+            <button type="button" class="profile-card" data-profile="4" style="--profile-color:#d77e99"><span class="profile-avatar"><span class="profile-glyph">5</span></span><span>윤진</span></button>
+          </div>
+          <button type="button" class="profile-back" id="profile-back">뒤로</button>
+        </section>
+      </div>
+      <header class="topbar">
+        <h1>손으로 빚는 가상 물레</h1>
+        <div id="status">시작을 눌러 카메라와 손 추적을 켜세요</div>
+      </header>
+      <div id="cut-hint" aria-live="polite">Enter 키 · 줄칼로 흙 자르기</div>
+      <section class="panel" aria-live="polite">
+        <div id="step">준비</div>
+        <p id="message">양손을 카메라에 보여주세요</p>
+        <p id="detail">
+          양손을 화면에 보여주세요. 함께 올렸다가 내리면 흙이 물레에 내려앉아요.
+        </p>
+      </section>
+      <div class="controls">
+        <button class="secondary" id="reset">다시 시작</button>
+        <button id="start">카메라 시작</button>
+      </div>
+      <aside class="gallery" aria-label="입 벌림으로 저장한 흙 사진">
+        <h2 id="gallery-title">흙 기록 · 도희</h2>
+        <p class="gallery-hint">
+          입을 크게 벌리면 현재 흙 모양만 투명 배경으로 저장돼요.<span
+            id="mouth-status"
+            >입 인식 모델을 시작해 주세요</span
+          >
+        </p>
+        <div id="record-list">
+          <p class="empty-records">아직 저장한 흙 사진이 없어요.</p>
+        </div>
+      </aside>
+      <nav class="friend-tabs" id="friend-tabs" aria-label="친구별 연습 탭">
+        <button class="friend-tab active" data-friend="0">도희</button>
+        <button class="friend-tab" data-friend="1">지나</button>
+        <button class="friend-tab" data-friend="2">세원</button>
+        <button class="friend-tab" data-friend="3">가연</button>
+        <button class="friend-tab" data-friend="4">윤진</button>
+      </nav>
+      <div id="error"></div>
+    </main>
+    <script src="../p5.min.js"></script>
+    <script src="https://unpkg.com/ml5@1/dist/ml5.min.js"></script>
+    <script type="module" src="sketch.js"></script>
+  </body>
+</html>
