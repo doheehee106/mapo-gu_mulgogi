@@ -1460,10 +1460,12 @@ function coachHands() {
     ? THREE.MathUtils.clamp(0.36 + gap * 1.05, 0.52, 0.92)
     : THREE.MathUtils.clamp(0.48 + gap * 1.55, 0.52, 1.12);
   if (challengeModeActive) {
-    // Each upward pull grows the wall; lowering for the next pull won't collapse it.
+    // Repeated upward pulls add height gradually; clamp tracking spikes so a
+    // single fast movement can't make the cylinder jump several centimeters.
     if (clayHasDropped && upwardDelta > 0) {
+      const smallPull = Math.min(upwardDelta, 0.035);
       targetHeight = THREE.MathUtils.clamp(
-        targetHeight + upwardDelta * 2.2,
+        targetHeight + smallPull * 0.55,
         challengeStart.height,
         2.4,
       );
@@ -1631,7 +1633,8 @@ function animate() {
   }
   updateChallengeUI();
   clayRadius += (targetRadius - clayRadius) * 0.09;
-  clayHeight += (targetHeight - clayHeight) * 0.22;
+  clayHeight +=
+    (targetHeight - clayHeight) * (challengeModeActive ? 0.1 : 0.22);
   updateWireCut();
   if (cutHintEl)
     cutHintEl.classList.toggle(
