@@ -40,12 +40,8 @@ const friendPoseProfiles = [
 const friendWheelSpeeds = [0.035, 0.04, 0.045, 0.05, 0.055];
 let activeFriend = 0;
 let challengeModeActive = false;
-const challengeTarget = { radius: 0.84, height: 1.72 };
-const amphoraProfile = [
-  [0.0, 0.48], [0.06, 0.58], [0.2, 0.76], [0.4, 0.9],
-  [0.52, 0.88], [0.64, 0.72], [0.75, 0.48], [0.83, 0.38],
-  [0.94, 0.4], [1.0, 0.48],
-];
+const challengeTarget = { radius: 0.68, height: 2.0 };
+const challengeStart = { radius: 0.52, height: 0.56 };
 const friendStates = friendNames.map(() => ({
   clayRadius: 0.72,
   targetRadius: 0.72,
@@ -183,17 +179,17 @@ function resize() {
 addEventListener("resize", resize);
 resize();
 
-function amphoraRadiusAt(v) {
-  for (let i = 1; i < amphoraProfile.length; i++) {
-    const [endV, endRadius] = amphoraProfile[i];
-    const [startV, startRadius] = amphoraProfile[i - 1];
-    if (v <= endV) {
-      const t = THREE.MathUtils.clamp((v - startV) / (endV - startV), 0, 1);
-      const eased = t * t * (3 - 2 * t);
-      return THREE.MathUtils.lerp(startRadius, endRadius, eased);
-    }
+function cylinderRadiusAt(v) {
+  // Slightly compressed foot, nearly straight walls, and a softened rim.
+  if (v < 0.08) {
+    const t = THREE.MathUtils.clamp(v / 0.08, 0, 1);
+    return THREE.MathUtils.lerp(0.72, 1, t * t * (3 - 2 * t));
   }
-  return amphoraProfile[amphoraProfile.length - 1][1];
+  if (v > 0.94) {
+    const t = THREE.MathUtils.clamp((v - 0.94) / 0.06, 0, 1);
+    return THREE.MathUtils.lerp(1, 0.97, t * t * (3 - 2 * t));
+  }
+  return 1;
 }
 
 function getChallengeScore() {
@@ -229,23 +225,27 @@ function updateChallengeUI() {
   if (!clayHasDropped) {
     feedback = "양손을 올렸다 내려 흙을 만든 뒤 모양을 빚어요.";
   } else if (score >= 88) {
-    feedback = "목표 실루엣에 가까워요. 이 모양으로 완성해도 좋아요.";
+    feedback = "벽 높이와 폭이 목표 원통에 가까워요. 두께를 고르게 유지해요.";
   } else if (Math.abs(clayHeight - challengeTarget.height) > 0.35) {
     feedback =
       clayHeight < challengeTarget.height
-        ? "손을 조금 더 위로 올려 항아리 높이를 키워보세요."
-        : "손을 조금 내려 항아리 높이를 목표에 맞춰보세요.";
+        ? "벽을 아래에서 위로 한 번 더 천천히 끌어올려요."
+        : "높이가 충분해요. 다음 당김은 짧고 부드럽게 해요.";
   } else {
     feedback =
       clayRadius < challengeTarget.radius
-        ? "양손을 조금 벌려 항아리 몸통을 넓혀보세요."
-        : "양손을 조금 모아 항아리 몸통을 좁혀보세요.";
+        ? "원통 폭을 유지하려면 손을 벽 가까이 모아 받쳐요."
+        : "양손 간격을 조금 좁혀 곧은 벽을 유지해요.";
   }
   if (challengeFeedbackEl.textContent !== feedback)
     challengeFeedbackEl.textContent = feedback;
 }
 
 function setChallengeMode(enabled) {
+  if (!enabled && challengeModeActive && awaitingRegrasp) {
+    awaitingRegrasp = false;
+    previousPalmY = null;
+  }
   challengeModeActive = enabled;
   stageElement.classList.toggle("challenge-mode", enabled);
   challengeCard.hidden = !enabled;
@@ -254,10 +254,15 @@ function setChallengeMode(enabled) {
   centeringModeTab.setAttribute("aria-pressed", String(!enabled));
   challengeModeTab.setAttribute("aria-pressed", String(enabled));
   if (enabled) {
+    if (!clayHasDropped) {
+      clayRadius = targetRadius = challengeStart.radius;
+      clayHeight = targetHeight = challengeStart.height;
+      saveFriendState();
+    }
     setCoach(
-      "다음 단계 · 모양 빚기",
-      clayHasDropped ? "목표 항아리 실루엣을 따라 빚어보세요" : "양손으로 흙을 물레에 올려주세요",
-      "손 사이를 벌리거나 모으면 폭이, 손을 위아래로 움직이면 높이가 바뀌어요.",
+      "다음 단계 · 원통 만들기",
+      clayHasDropped ? "양손을 안쪽에 모아 원통 벽을 끌어올려요" : "낮은 흙에서 원통 벽을 조금씩 올려요",
+      "손을 천천히 위로 움직이면 원통이 자라요. 손을 떼고 바깥으로 벌리면 모양이 고정돼요.",
     );
     updateChallengeUI();
   } else {
@@ -277,7 +282,11 @@ function updateClay() {
   if (!Number.isFinite(targetHeight)) targetHeight = 1.05;
   if (!Number.isFinite(liftAmount)) liftAmount = 0;
   clayRadius = THREE.MathUtils.clamp(clayRadius, 0.4, 1.1);
-  clayHeight = THREE.MathUtils.clamp(clayHeight, 0.82, 3.0);
+  clayHeight = THREE.MathUtils.clamp(
+    clayHeight,
+    challengeModeActive ? challengeStart.height : 0.82,
+    3.0,
+  );
   liftAmount = THREE.MathUtils.clamp(liftAmount, 0, 1);
   const attr = clayGeometry.attributes.position;
   const t = performance.now() * 0.001;
@@ -306,7 +315,7 @@ function updateClay() {
     const profile = challengeModeActive
       ? THREE.MathUtils.lerp(
           handShapedProfile,
-          amphoraRadiusAt(v),
+          cylinderRadiusAt(v),
           challengeFinish,
         )
       : THREE.MathUtils.lerp(handShapedProfile, centeredProfile, perfectCentering);
@@ -943,10 +952,8 @@ function finishWireCut() {
   clay.visible = false;
   clay.position.y = 0.11;
   clayDropVelocity = 0;
-  clayRadius = 0.72;
-  targetRadius = 0.72;
-  clayHeight = 1.05;
-  targetHeight = 1.05;
+  clayRadius = targetRadius = challengeModeActive ? challengeStart.radius : 0.72;
+  clayHeight = targetHeight = challengeModeActive ? challengeStart.height : 1.05;
   liftAmount = 0;
   previousPalmY = null;
   coningDirection = 0;
@@ -1199,6 +1206,10 @@ function coachHands() {
     previousPalmY = null;
     stillPoseSince = null;
     stillPoseReference = null;
+    if (challengeModeActive && clayHasDropped) {
+      targetRadius = clayRadius;
+      targetHeight = clayHeight;
+    }
     if (clayHasDropped) {
       const now = performance.now();
       if (handsMissingSince === null) handsMissingSince = now;
@@ -1210,12 +1221,16 @@ function coachHands() {
       }
       setCoach(
         "손 위치 확인",
-        awaitingRegrasp
-          ? "양손을 다시 보여주고 흙을 감싸주세요"
-          : "화면에서 손이 사라져도 흙 모양은 유지돼요",
-        awaitingRegrasp
-          ? "양손으로 흙을 감싸면 마지막 모양에서 이어서 연습할 수 있어요."
-          : "양손이 다시 보이면 이어서 연습할 수 있어요.",
+        challengeModeActive && clayHasDropped
+          ? "손을 떼어도 원통 모양은 그대로 멈춰 있어요"
+          : awaitingRegrasp
+            ? "양손을 다시 보여주고 흙을 감싸주세요"
+            : "화면에서 손이 사라져도 흙 모양은 유지돼요",
+        challengeModeActive && clayHasDropped
+          ? "다시 만들려면 양손을 흙 가까이 모아 벽을 감싸주세요."
+          : awaitingRegrasp
+            ? "양손으로 흙을 감싸면 마지막 모양에서 이어서 연습할 수 있어요."
+            : "양손이 다시 보이면 이어서 연습할 수 있어요.",
       );
     } else {
       handsPaused = false;
@@ -1253,14 +1268,38 @@ function coachHands() {
     return;
   }
 
+  // In the cylinder lesson, spreading both hands away means release the clay.
+  // Freeze the last shape until the hands return to a gentle wrapping position.
+  if (challengeModeActive && clayHasDropped && !awaitingRegrasp && gap > 0.56) {
+    awaitingRegrasp = true;
+    handsPaused = false;
+    handsMissingSince = null;
+    stillPoseSince = null;
+    stillPoseReference = null;
+    previousPalmY = null;
+    targetRadius = clayRadius;
+    targetHeight = clayHeight;
+    phase = "released";
+    setCoach(
+      "손 떼기 · 흙 고정",
+      "손을 떼고 바깥으로 벌렸어요. 원통 모양을 멈췄어요",
+      "다시 만들려면 양손을 흙 가까이 모아 벽을 감싸주세요.",
+    );
+    return;
+  }
+
   if (awaitingRegrasp) {
     const handsWrapClay = gap >= 0.17 && gap <= 0.48 && levelDiff <= 0.2;
     if (!handsWrapClay) {
       previousPalmY = null;
       setCoach(
         "흙 다시 잡기",
-        "양손으로 흙을 감싸주세요",
-        "양손을 흙 양옆에 두고 높이를 비슷하게 맞추면 연습이 이어져요.",
+        challengeModeActive
+          ? "멈춘 원통을 다시 만들려면 양손을 가까이 모아주세요"
+          : "양손으로 흙을 감싸주세요",
+        challengeModeActive
+          ? "양손을 원통 양옆에 놓으면 마지막 모양에서 이어서 올릴 수 있어요."
+          : "양손을 흙 양옆에 두고 높이를 비슷하게 맞추면 연습이 이어져요.",
       );
       return;
     }
@@ -1316,8 +1355,10 @@ function coachHands() {
 
   // 손 높이 변화는 현재 위치를 따라가되, 잠금 상태에서는 흙을 그대로 유지한다.
   // 위로 손을 옮기면 높아지고, 내리면 다시 낮아진다.
+  let upwardDelta = 0;
   if (previousPalmY !== null) {
     const upward = previousPalmY - avgY;
+    upwardDelta = upward;
     liftAmount = THREE.MathUtils.clamp(liftAmount + upward * 3, 0, 1);
     if (coningDirection === 0) {
       if (upward > 0) raiseStrokeDistance += upward;
@@ -1363,24 +1404,39 @@ function coachHands() {
   }
 
   // 손 사이 간격과 현재 손 높이에 맞춰 흙의 전체 폭과 높이도 연속적으로 반응.
-  targetRadius = THREE.MathUtils.clamp(0.48 + gap * 1.55, 0.52, 1.12);
-  // Track the live palm height directly so lifting and lowering remain unrestricted.
-  targetHeight = THREE.MathUtils.clamp(0.85 + (0.8 - avgY) * 2.5, 0.82, 2.4);
+  targetRadius = challengeModeActive
+    ? THREE.MathUtils.clamp(0.36 + gap * 1.05, 0.52, 0.92)
+    : THREE.MathUtils.clamp(0.48 + gap * 1.55, 0.52, 1.12);
+  if (challengeModeActive) {
+    // Each upward pull grows the wall; lowering for the next pull won't collapse it.
+    if (clayHasDropped && upwardDelta > 0) {
+      targetHeight = THREE.MathUtils.clamp(
+        targetHeight + upwardDelta * 2.2,
+        challengeStart.height,
+        2.4,
+      );
+    }
+  } else {
+    // In centering mode the height follows the hands directly.
+    targetHeight = THREE.MathUtils.clamp(0.85 + (0.8 - avgY) * 2.5, 0.82, 2.4);
+  }
 
   if (challengeModeActive) {
     const score = getChallengeScore();
     phase = "shape";
     if (!clayHasDropped) {
       setCoach(
-        "다음 단계 · 모양 빚기",
-        "양손을 올렸다 내려 흙을 물레에 올려주세요",
-        "흙이 올라오면 손 사이 간격과 높이로 목표 항아리를 빚을 수 있어요.",
+        "다음 단계 · 원통 만들기",
+        "양손을 올렸다 내려 낮은 흙을 물레에 올려주세요",
+        "낮은 흙이 올라오면 양손을 안쪽에 모아 벽을 위로 끌어올려요.",
       );
     } else {
       setCoach(
-        "다음 단계 · 모양 빚기",
-        score >= 88 ? "목표 항아리 모양에 가까워요" : "손으로 목표 실루엣을 따라 빚어보세요",
-        `손 사이 간격은 폭, 손 높이는 항아리 높이를 바꿔요 · 목표 모양 점수 ${score}점`,
+        awaitingRegrasp
+          ? "손을 떼고 있어요. 원통 모양을 그대로 유지해요"
+          : "다음 단계 · 원통 만들기",
+        score >= 88 ? "곧은 원통 벽에 가까워요" : "양손을 안쪽에 모아 벽을 위로 끌어올려요",
+        `손을 위로 움직이면 원통이 자라요 · 원통 점수 ${score}점`,
       );
     }
     return;
@@ -1602,8 +1658,8 @@ document.querySelector("#reset").addEventListener("click", () => {
   clay.position.y = 0.11;
   clayDropVelocity = 0;
   swipeTrack = null;
-  targetRadius = 0.72;
-  targetHeight = 1.05;
+  clayRadius = targetRadius = challengeModeActive ? challengeStart.radius : 0.72;
+  clayHeight = targetHeight = challengeModeActive ? challengeStart.height : 1.05;
   saveFriendState();
   setCoach(
     "준비",

@@ -393,6 +393,14 @@
         font-size: 10px;
         line-height: 1.45;
       }
+      .challenge-reference {
+        display: inline-block;
+        margin: 0 0 8px;
+        color: var(--accent);
+        font-size: 9px;
+        text-decoration: underline;
+        text-underline-offset: 2px;
+      }
       #challenge-save {
         width: 100%;
         padding: 9px 8px;
@@ -640,16 +648,19 @@
           <button type="button" class="stage-mode-tab active" id="centering-mode-tab" aria-pressed="true">중심잡기</button>
           <button type="button" class="stage-mode-tab" id="challenge-mode-tab" aria-pressed="false">다음 단계</button>
         </nav>
-        <section class="challenge-card" id="challenge-card" aria-label="목표 항아리 만들기" hidden>
+        <section class="challenge-card" id="challenge-card" aria-label="원통 만들기" hidden>
           <p class="challenge-kicker">SHAPE CHALLENGE 01</p>
-          <h3>고대 암포라 빚기</h3>
-          <svg class="challenge-vessel" viewBox="0 0 120 160" role="img" aria-label="따라 만들 목표 항아리 실루엣">
-            <path d="M43 8 C47 18 45 27 39 33 C30 41 25 49 28 62 C31 76 38 83 37 98 C36 116 40 135 48 149 L72 149 C80 135 84 116 83 98 C82 83 89 76 92 62 C95 49 90 41 81 33 C75 27 73 18 77 8 Z" fill="color-mix(in srgb, var(--accent) 18%, transparent)" stroke="var(--accent)" stroke-width="2.5" stroke-dasharray="5 4"/>
-            <path d="M43 8 L77 8 M48 149 L72 149" stroke="var(--accent)" stroke-width="2.5" stroke-linecap="round"/>
-            <path d="M37 98 C49 103 71 103 83 98" fill="none" stroke="var(--accent)" stroke-width="1" opacity=".55"/>
+          <h3>원통 만들기</h3>
+          <svg class="challenge-vessel" viewBox="0 0 120 160" role="img" aria-label="곧은 벽의 원통 목표 실루엣">
+            <path d="M30 22 C30 16 90 16 90 22 L84 139 C83 147 37 147 36 139 Z" fill="color-mix(in srgb, var(--accent) 18%, transparent)" stroke="var(--accent)" stroke-width="2.5" stroke-dasharray="5 4"/>
+            <ellipse cx="60" cy="22" rx="30" ry="7" fill="none" stroke="var(--accent)" stroke-width="2.5"/>
+            <path d="M36 139 C47 145 73 145 84 139" fill="none" stroke="var(--accent)" stroke-width="2"/>
+            <path d="M42 31 L38 130 M78 31 L82 130" stroke="var(--accent)" stroke-width="1" opacity=".45"/>
           </svg>
-          <div class="challenge-score-line">목표 모양 점수 <strong id="challenge-score">0</strong></div>
-          <p id="challenge-feedback">양손을 보여주고 흙을 올려주세요.</p>
+          <div class="challenge-score-line">원통 점수 <strong id="challenge-score">0</strong></div>
+          <p id="challenge-feedback">낮은 흙을 올린 뒤, 양손으로 벽을 천천히 끌어올려요.</p>
+          <a class="challenge-reference" href="https://www.youtube.com/watch?v=DmcC4i6_adE" target="_blank" rel="noopener noreferrer">원통 성형 참고 영상 ↗</a>
+          <a class="challenge-reference" href="https://ceramicartsnetwork.org/pottery-making-illustrated/pottery-making-illustrated-article/Throwing-Taller" target="_blank" rel="noopener noreferrer">손 위치와 벽 끌어올리기 자료 ↗</a>
           <button type="button" class="secondary" id="challenge-save">완성 점수 기록하기</button>
         </section>
         <p class="gallery-hint">
