@@ -32,7 +32,8 @@ const friendColors = ["#e8b88a", "#8fd9bd", "#b8a6ed", "#83c8e8", "#f0a4bd"];
 const friendNames = ["도희", "지나", "세원", "가연", "윤진"];
 // 손 간격은 각자의 손바닥 폭으로 정규화하고, 친구별 편한 기준을 적용해요.
 const friendPoseProfiles = [
-  { gapPalmWidths: 2.18, gapTolerancePalmWidths: 0.76, curl: 0.42, curlTolerance: 0.55, levelTolerance: 0.055, centerTolerance: 0.30, weights: [0.30, 0.24, 0.18, 0.28], cue: "손가락을 부드럽게 구부려 흙을 감싸요." },
+  // 도희는 손 간격·굽힘·높이·중앙 정렬 허용범위를 넓혀 자연스러운 손 차이를 받아들여요.
+  { gapPalmWidths: 2.18, gapTolerancePalmWidths: 0.95, curl: 0.42, curlTolerance: 0.70, levelTolerance: 0.072, centerTolerance: 0.38, weights: [0.30, 0.24, 0.18, 0.28], cue: "손가락을 부드럽게 구부려 흙을 감싸요." },
   { gapPalmWidths: 2.30, gapTolerancePalmWidths: 0.80, curl: 0.39, curlTolerance: 0.54, levelTolerance: 0.060, centerTolerance: 0.31, weights: [0.29, 0.27, 0.16, 0.28], cue: "손 사이를 조금 넓혀 바깥을 받쳐요." },
   { gapPalmWidths: 2.08, gapTolerancePalmWidths: 0.72, curl: 0.46, curlTolerance: 0.56, levelTolerance: 0.052, centerTolerance: 0.29, weights: [0.32, 0.22, 0.18, 0.28], cue: "손가락 힘을 살짝 풀고 흙을 받아요." },
   { gapPalmWidths: 2.36, gapTolerancePalmWidths: 0.84, curl: 0.40, curlTolerance: 0.53, levelTolerance: 0.063, centerTolerance: 0.32, weights: [0.27, 0.25, 0.18, 0.30], cue: "양손 높이를 비슷하게 유지해요." },
@@ -225,13 +226,16 @@ function getChallengeScore() {
     (1 - THREE.MathUtils.clamp(handPoseRoughness, 0, 1)) *
     (pullHandsOutOfSync ? 0.55 : 1);
   const practiceMatch = THREE.MathUtils.clamp(centeringSmoothness, 0, 1);
-  return Math.round(
-    100 *
-      (widthMatch * 0.34 +
-        heightMatch * 0.34 +
-        postureMatch * 0.2 +
-        practiceMatch * 0.12),
-  );
+  const overallMatch =
+    widthMatch * 0.34 +
+    heightMatch * 0.34 +
+    postureMatch * 0.2 +
+    practiceMatch * 0.12;
+
+  // A stable, well-shaped cylinder can reach 100 without pixel-perfect tracking.
+  // Keep scoring and the two-hand pulling motion consistent for every friend.
+  const scoreRange = THREE.MathUtils.clamp((overallMatch - 0.52) / 0.38, 0, 1);
+  return Math.round(scoreRange * 100);
 }
 
 function updateChallengeUI() {
