@@ -43,6 +43,14 @@ const friendPasswordDigests = [
   "87a23e050deb380ebf72b13c8c14bd7592f6eb3339e612c9b5d9dd200b60545e",
   "5e0c2a0887b2c3618155aa51ca36ad41a5eb62a8f5269940a23c63b668876384",
 ];
+// Also accept the uncomposed Hangul jamo strings produced by some keyboards.
+const friendPasswordJamoDigests = [
+  "36ba6928057d3c89ce40d9c332ebc361460077bd9d7cc4d5c3dfb0e5714379ce",
+  "75f44f984619d543a25cec572232874d51af00d18a71d68a8ba33b9d8356683f",
+  "a3bdbc59f8bac2cc844c6863b95ed99876aece60e1daf123cdbd3af9cb9b4451",
+  "710351a781bc8602f4e709259de4881e5a42d7fd7b6de46c16401972744fface",
+  "40324f33597bee487ae077445836686e199299c65c5e71a1857d808a840c6428",
+];
 let pendingProfileIndex = null;
 let passwordPromptFromWelcome = true;
 // 손 간격은 각자의 손바닥 폭으로 정규화하고, 친구별 편한 기준을 적용해요.
@@ -951,7 +959,10 @@ document.querySelector("#profile-password-form").addEventListener("submit", asyn
   const compared = pendingProfileIndex === 3 ? entered.replace(/\s+/g, "") : entered;
   try {
     const digest = await passwordDigest(compared);
-    if (digest !== friendPasswordDigests[pendingProfileIndex]) {
+    if (
+      digest !== friendPasswordDigests[pendingProfileIndex] &&
+      digest !== friendPasswordJamoDigests[pendingProfileIndex]
+    ) {
       passwordErrorEl.textContent = "암호가 맞지 않아요. 다시 입력해 주세요.";
       passwordInputEl.select();
       return;
