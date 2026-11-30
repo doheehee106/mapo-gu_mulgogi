@@ -163,6 +163,8 @@
           #141312f7 100%
         );
         border-left: 1px solid #ffffff20;
+        display: flex;
+        flex-direction: column;
         overflow: hidden;
       }
       .gallery h2 {
@@ -181,12 +183,88 @@
         margin-top: 5px;
         color: var(--accent);
       }
+      .activity-feed {
+        flex: 0 0 154px;
+        min-height: 0;
+        margin: 0 0 13px;
+        padding: 9px 10px 8px;
+        border: 1px solid #ffffff1f;
+        border-radius: 11px;
+        background: #ffffff08;
+        backdrop-filter: blur(10px);
+      }
+      .activity-feed-heading {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        margin: 0 0 6px;
+        color: #ffffffd9;
+        font-size: 11px;
+        font-weight: 700;
+        letter-spacing: 0.04em;
+      }
+      .live-tag {
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+        color: #ffffff99;
+        font-size: 9px;
+        font-weight: 600;
+      }
+      .live-tag::before {
+        width: 6px;
+        height: 6px;
+        border-radius: 50%;
+        background: #91d7b0;
+        box-shadow: 0 0 8px #91d7b0aa;
+        content: "";
+      }
+      #score-feed-list {
+        display: flex;
+        flex-direction: column;
+        gap: 3px;
+        max-height: 112px;
+        overflow: auto;
+        scrollbar-width: thin;
+        scrollbar-color: #ffffff35 transparent;
+      }
+      .score-feed-entry {
+        display: flex;
+        align-items: baseline;
+        justify-content: space-between;
+        gap: 6px;
+        padding: 4px 2px;
+        color: #ffffffd9;
+        font-size: 11px;
+        line-height: 1.35;
+        animation: score-feed-in 0.3s ease-out both;
+      }
+      .score-feed-entry strong {
+        color: #fff;
+        font-weight: 650;
+      }
+      .score-feed-entry time {
+        flex: 0 0 auto;
+        color: #ffffff7a;
+        font-size: 9px;
+      }
+      .score-feed-empty {
+        margin: 3px 0;
+        color: #ffffff8c;
+        font-size: 10px;
+        line-height: 1.45;
+      }
+      @keyframes score-feed-in {
+        from { opacity: 0; transform: translateY(5px); }
+        to { opacity: 1; transform: translateY(0); }
+      }
       #record-list {
         display: grid;
         grid-template-columns: repeat(3, minmax(0, 1fr));
         align-content: start;
         gap: 5px;
-        max-height: calc(100% - 72px);
+        flex: 1;
+        min-height: 0;
         overflow: auto;
         padding-right: 3px;
       }
@@ -355,6 +433,21 @@
         .gallery h2 {
           font-size: 14px;
         }
+        .activity-feed {
+          flex-basis: 118px;
+          margin-bottom: 8px;
+          padding: 7px 7px 6px;
+        }
+        .activity-feed-heading {
+          font-size: 10px;
+        }
+        #score-feed-list {
+          max-height: 82px;
+          gap: 1px;
+        }
+        .score-feed-entry {
+          font-size: 9px;
+        }
         #record-list {
           grid-template-columns: repeat(2, minmax(0, 1fr));
           gap: 4px;
@@ -457,6 +550,14 @@
             >입 인식 모델을 시작해 주세요</span
           >
         </p>
+        <section class="activity-feed" aria-label="친구들의 실시간 점수 기록">
+          <div class="activity-feed-heading">
+            <span>친구 기록 알림</span><span class="live-tag">LIVE</span>
+          </div>
+          <div id="score-feed-list" aria-live="polite" aria-relevant="additions">
+            <p class="score-feed-empty">친구들이 흙을 기록하면 점수가 여기에 떠요.</p>
+          </div>
+        </section>
         <div id="record-list">
           <p class="empty-records">아직 저장한 흙 사진이 없어요.</p>
         </div>

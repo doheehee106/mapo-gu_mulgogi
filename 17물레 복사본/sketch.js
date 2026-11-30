@@ -14,6 +14,7 @@ const errorEl = document.querySelector("#error");
 const startButton = document.querySelector("#start");
 const galleryTitleEl = document.querySelector("#gallery-title");
 const recordListEl = document.querySelector("#record-list");
+const scoreFeedListEl = document.querySelector("#score-feed-list");
 const mouthStatusEl = document.querySelector("#mouth-status");
 const cutHintEl = document.querySelector("#cut-hint");
 const welcomeScreenEl = document.querySelector("#welcome-screen");
@@ -36,6 +37,8 @@ const friendStates = friendNames.map(() => ({
   clayHasDropped: false,
 }));
 let recordsByFriend = loadRecords();
+const scoreFeedStoreKey = "wheel-clay-score-feed-v1";
+let scoreFeed = loadScoreFeed();
 let handPose;
 let faceLandmarker = null;
 let lastFaceInference = 0;
@@ -479,6 +482,84 @@ function persistRecords() {
   }
 }
 
+function loadScoreFeed() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(scoreFeedStoreKey) || "null");
+    if (Array.isArray(saved)) {
+      return saved
+        .filter(
+          (item) =>
+            Number.isInteger(item.friend) &&
+            item.friend >= 0 &&
+            item.friend < friendNames.length &&
+            Number.isFinite(Number(item.score)),
+        )
+        .sort((a, b) => Number(b.timestamp || 0) - Number(a.timestamp || 0))
+        .slice(0, 16);
+    }
+  } catch {
+    // Recover old records below if the activity feed storage is unavailable.
+  }
+  return recordsByFriend
+    .flatMap((records, friend) =>
+      records.map((record) => ({
+        friend,
+        score: Number(record.score) || 0,
+        time: record.time || "기록",
+        timestamp: Number(record.timestamp) || 0,
+      })),
+    )
+    .sort((a, b) => Number(b.timestamp || 0) - Number(a.timestamp || 0))
+    .slice(0, 16);
+}
+
+function persistScoreFeed() {
+  try {
+    localStorage.setItem(scoreFeedStoreKey, JSON.stringify(scoreFeed));
+  } catch {
+    // Keep the live feed working for this page even if storage is full.
+  }
+}
+
+function renderScoreFeed() {
+  scoreFeedListEl.replaceChildren();
+  if (!scoreFeed.length) {
+    const empty = document.createElement("p");
+    empty.className = "score-feed-empty";
+    empty.textContent = "친구들이 흙을 기록하면 점수가 여기에 떠요.";
+    scoreFeedListEl.appendChild(empty);
+    return;
+  }
+  scoreFeed.forEach((entry) => {
+    const row = document.createElement("div");
+    row.className = "score-feed-entry";
+    const message = document.createElement("strong");
+    message.textContent = `${friendNames[entry.friend]} ${entry.score}점 기록!`;
+    const time = document.createElement("time");
+    time.textContent = entry.time || "";
+    row.append(message, time);
+    scoreFeedListEl.appendChild(row);
+  });
+}
+
+window.addEventListener("storage", (event) => {
+  if (event.key === scoreFeedStoreKey) {
+    try {
+      const updated = JSON.parse(event.newValue || "[]");
+      if (Array.isArray(updated)) {
+        scoreFeed = updated.slice(0, 16);
+        renderScoreFeed();
+      }
+    } catch {
+      // Ignore malformed updates from another tab.
+    }
+  }
+  if (event.key === recordStoreKey) {
+    recordsByFriend = loadRecords();
+    renderRecords();
+  }
+});
+
 function renderRecords() {
   const records = recordsByFriend[activeFriend] || [];
   recordListEl.replaceChildren();
@@ -600,6 +681,8 @@ document.querySelectorAll(".profile-card").forEach((button) => {
 });
 stageElement.style.setProperty("--accent", friendColors[0]);
 renderRecords();
+renderScoreFeed();
+if (scoreFeed.length) persistScoreFeed();
 
 async function loadFaceLandmarker() {
   const { FaceLandmarker, FilesetResolver } =
@@ -700,10 +783,15 @@ function recordClaySnapshot() {
     hour: "2-digit",
     minute: "2-digit",
   });
-  recordsByFriend[activeFriend].unshift({ image, time, score });
+  const timestamp = Date.now();
+  recordsByFriend[activeFriend].unshift({ image, time, score, timestamp });
   recordsByFriend[activeFriend] = recordsByFriend[activeFriend].slice(0, 10);
+  scoreFeed.unshift({ friend: activeFriend, score, time, timestamp });
+  scoreFeed = scoreFeed.slice(0, 16);
   persistRecords();
+  persistScoreFeed();
   renderRecords();
+  renderScoreFeed();
   mouthStatusEl.textContent = `${friendNames[activeFriend]} 흙 모양을 ${score}점으로 저장했어요`;
 }
 
