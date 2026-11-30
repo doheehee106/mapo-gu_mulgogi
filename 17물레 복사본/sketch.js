@@ -48,6 +48,7 @@ const friendStates = friendNames.map(() => ({
   clayHeight: 1.05,
   targetHeight: 1.05,
   centeringCycles: 0,
+  cylinderPullCount: 0,
   centeringSmoothness: 0,
   handPoseRoughness: 0,
   clayHasDropped: false,
@@ -71,6 +72,11 @@ let rawHandCount = 0;
 let lastDetectionTime = 0;
 let active = false;
 let previousPalmY = null;
+let previousInnerPalmY = null;
+let previousOuterPalmY = null;
+let innerHandAnchorX = null;
+let palmCenterFilters = [];
+let pullHandsOutOfSync = false;
 let handsPaused = false;
 let awaitingRegrasp = false;
 let handsMissingSince = null;
@@ -81,6 +87,8 @@ let coningDirection = 0;
 let raiseStrokeDistance = 0;
 let lowerStrokeDistance = 0;
 let centeringCycles = 0;
+let cylinderPullCount = 0;
+let pullHeightThisStroke = 0;
 let centeringSmoothness = 0;
 let handPoseRoughness = 0;
 let clayRadius = 0.72;
@@ -207,7 +215,9 @@ function getChallengeScore() {
     0,
     1,
   );
-  const postureMatch = 1 - THREE.MathUtils.clamp(handPoseRoughness, 0, 1);
+  const postureMatch =
+    (1 - THREE.MathUtils.clamp(handPoseRoughness, 0, 1)) *
+    (pullHandsOutOfSync ? 0.55 : 1);
   const practiceMatch = THREE.MathUtils.clamp(centeringSmoothness, 0, 1);
   return Math.round(
     100 *
@@ -227,6 +237,8 @@ function updateChallengeUI() {
   let feedback;
   if (!clayHasDropped) {
     feedback = "낮은 흙을 올린 뒤, 한 손은 구멍 안으로 넣어 벽을 받쳐요.";
+  } else if (pullHandsOutOfSync) {
+    feedback = "안쪽 손과 바깥 손을 같은 높이에서 함께 천천히 올려요.";
   } else if (score >= 88) {
     feedback = "벽 높이와 폭이 목표 원통에 가까워요. 두께를 고르게 유지해요.";
   } else if (Math.abs(clayHeight - challengeTarget.height) > 0.35) {
@@ -245,6 +257,12 @@ function updateChallengeUI() {
 }
 
 function setChallengeMode(enabled) {
+  previousPalmY = null;
+  previousInnerPalmY = null;
+  previousOuterPalmY = null;
+  innerHandAnchorX = null;
+  palmCenterFilters = [];
+  pullHandsOutOfSync = false;
   if (!enabled && challengeModeActive && awaitingRegrasp) {
     awaitingRegrasp = false;
     previousPalmY = null;
@@ -258,6 +276,8 @@ function setChallengeMode(enabled) {
   challengeModeTab.setAttribute("aria-pressed", String(enabled));
   if (enabled) {
     if (!clayHasDropped) {
+      pullHeightThisStroke = 0;
+      cylinderPullCount = 0;
       clayRadius = targetRadius = challengeStart.radius;
       clayHeight = targetHeight = challengeStart.height;
       clayHasDropped = true;
@@ -269,7 +289,7 @@ function setChallengeMode(enabled) {
     setCoach(
       "다음 단계 · 원통 만들기",
       clayHasDropped ? "한 손은 구멍 안쪽, 다른 손은 바깥 벽에 대세요" : "낮은 흙에서 원통 벽을 조금씩 올려요",
-      "화면 가운데 쪽 손으로 안쪽 벽을 받치고, 반대 손은 외벽을 지지해요. 안쪽 손을 천천히 위로 끌어올려요.",
+      "화면 가운데 손은 안쪽에서 받치고, 바깥 손은 조금 더 눌러요. 두 손을 함께 천천히 올려요.",
     );
     updateChallengeUI();
   } else {
@@ -315,6 +335,15 @@ function updateClay() {
     ? 0.2 + getChallengeScore() / 100 * 0.8
     : 0;
   const polish = challengeModeActive ? challengeFinish : perfectCentering;
+  const pullThinning = challengeModeActive
+    ? THREE.MathUtils.clamp(cylinderPullCount / 6, 0, 1) * 0.04
+    : 0;
+  const wallThicknessAt = (v) =>
+    THREE.MathUtils.clamp(
+      clayRadius * (0.24 - pullThinning) * (1 - 0.2 * v),
+      0.055,
+      0.17,
+    );
   const outerRadiusAt = (v) => {
     const handShapedProfile = Math.pow(Math.max(0, 1 - v * v), taper);
     // A rounded, centered dome is the characteristic finished centering form.
@@ -353,8 +382,7 @@ function updateClay() {
       const innerStep = row - outerRows - 1;
       const innerT = innerStep / (innerRows - 1);
       v = 1 - innerT;
-      const wallThickness = THREE.MathUtils.clamp(clayRadius * 0.22, 0.08, 0.16);
-      radius = Math.max(0.018, outerRadiusAt(v) - wallThickness);
+      radius = Math.max(0.018, outerRadiusAt(v) - wallThicknessAt(v));
       const floorThickness = Math.min(0.12, clayHeight * 0.22);
       y = baseY + clayHeight - innerT * (clayHeight - floorThickness);
     } else {
@@ -362,11 +390,10 @@ function updateClay() {
       const floorT =
         (row - outerRows - innerRows) / Math.max(1, floorRows);
       v = 0;
-      const wallThickness = THREE.MathUtils.clamp(clayRadius * 0.22, 0.08, 0.16);
       const floorThickness = Math.min(0.12, clayHeight * 0.22);
       const innerBaseRadius = Math.max(
         0.018,
-        outerRadiusAt(0) - wallThickness,
+        outerRadiusAt(0) - wallThicknessAt(0),
       );
       radius = THREE.MathUtils.lerp(innerBaseRadius, 0.012, floorT);
       y = baseY + floorThickness;
@@ -763,6 +790,7 @@ function saveFriendState() {
     clayHeight,
     targetHeight,
     centeringCycles,
+    cylinderPullCount,
     centeringSmoothness,
     handPoseRoughness,
     clayHasDropped,
@@ -780,11 +808,15 @@ function selectFriend(index) {
   clayHeight = state.clayHeight;
   targetHeight = state.targetHeight;
   centeringCycles = state.centeringCycles;
+  cylinderPullCount = state.cylinderPullCount || 0;
+  pullHeightThisStroke = 0;
   centeringSmoothness = state.centeringSmoothness;
   handPoseRoughness = state.handPoseRoughness;
   clayHasDropped = state.clayHasDropped;
   clay.visible = clayHasDropped;
   if (challengeModeActive && !clayHasDropped) {
+    pullHeightThisStroke = 0;
+    cylinderPullCount = 0;
     clayRadius = targetRadius = challengeStart.radius;
     clayHeight = targetHeight = challengeStart.height;
     clayHasDropped = true;
@@ -794,6 +826,11 @@ function selectFriend(index) {
   clay.position.y = 0.11;
   clayDropVelocity = 0;
   previousPalmY = null;
+  previousInnerPalmY = null;
+  previousOuterPalmY = null;
+  innerHandAnchorX = null;
+  palmCenterFilters = [];
+  pullHandsOutOfSync = false;
   handsPaused = false;
   awaitingRegrasp = false;
   handsMissingSince = null;
@@ -998,10 +1035,17 @@ function finishWireCut() {
   clayHeight = targetHeight = challengeModeActive ? challengeStart.height : 1.05;
   liftAmount = 0;
   previousPalmY = null;
+  previousInnerPalmY = null;
+  previousOuterPalmY = null;
+  innerHandAnchorX = null;
+  palmCenterFilters = [];
+  pullHandsOutOfSync = false;
   coningDirection = 0;
   raiseStrokeDistance = 0;
   lowerStrokeDistance = 0;
   centeringCycles = 0;
+  cylinderPullCount = 0;
+  pullHeightThisStroke = 0;
   centeringSmoothness = 0;
   handPoseRoughness = 0;
   saveFriendState();
@@ -1183,6 +1227,21 @@ function coachHands() {
     .map((hand) => ({ hand, center: palm(hand) }))
     .filter((item) => item.center)
     .map((item) => ({ ...item, shape: handShape(item.hand, item.center) }));
+  if (challengeModeActive && tracked.length >= 2) {
+    const ordered = tracked.slice(0, 2).sort((a, b) => a.center.x - b.center.x);
+    ordered.forEach((item, index) => {
+      const previous = palmCenterFilters[index];
+      if (previous) {
+        item.center = {
+          x: THREE.MathUtils.lerp(previous.x, item.center.x, 0.48),
+          y: THREE.MathUtils.lerp(previous.y, item.center.y, 0.48),
+        };
+      }
+      palmCenterFilters[index] = { ...item.center };
+    });
+  } else if (tracked.length < 2) {
+    palmCenterFilters = [];
+  }
   // A partial or lost detection must not pull the clay toward a default shape.
   // Keep the last complete two-hand pressure map until both hands return.
   if (tracked.length >= 2 && !handsPaused && !awaitingRegrasp) {
@@ -1234,7 +1293,11 @@ function coachHands() {
     // Track the user's hand form continuously, from the first centering cycle.
     const smoothing = poseError > handPoseRoughness ? 0.055 : 0.035;
     handPoseRoughness += (poseError - handPoseRoughness) * smoothing;
-    const cycleProgress = THREE.MathUtils.clamp(centeringCycles / 10, 0, 1);
+    const cycleProgress = THREE.MathUtils.clamp(
+      (challengeModeActive ? cylinderPullCount : centeringCycles) / 8,
+      0,
+      1,
+    );
     const postureQuality = 1 - THREE.MathUtils.clamp(handPoseRoughness, 0, 1);
     const progressTarget = cycleProgress * postureQuality;
     const progressSmoothing = progressTarget < centeringSmoothness ? 0.12 : 0.055;
@@ -1246,6 +1309,8 @@ function coachHands() {
       : `카메라 켜짐 · 모델 검출 ${rawHandCount} · 좌표 사용 ${tracked.length}/2`;
   if (tracked.length < 2 || !video.videoWidth || !video.videoHeight) {
     previousPalmY = null;
+    previousInnerPalmY = null;
+    previousOuterPalmY = null;
     stillPoseSince = null;
     stillPoseReference = null;
     if (challengeModeActive && clayHasDropped) {
@@ -1258,6 +1323,8 @@ function coachHands() {
       if (now - handsMissingSince >= 450) {
         handsPaused = false;
         awaitingRegrasp = true;
+        innerHandAnchorX = null;
+        pullHandsOutOfSync = false;
         stillPoseSince = null;
         stillPoseReference = null;
       }
@@ -1311,12 +1378,35 @@ function coachHands() {
   const levelDiff = pair.length > 1 ? Math.abs(left.y - right.y) : 0;
   // In the front-facing camera view, the hand closest to the wheel axis is
   // treated as the inner hand; the other hand supports the outside wall.
-  const innerHand = trackedPair.reduce((best, item) =>
-    Math.abs(item.center.x - 0.5) < Math.abs(best.center.x - 0.5) ? item : best,
-  );
-  const handMotionY = challengeModeActive ? innerHand.center.y : avgY;
+  let innerHand;
+  if (innerHandAnchorX === null) {
+    innerHand = trackedPair.reduce((best, item) =>
+      Math.abs(item.center.x - 0.5) < Math.abs(best.center.x - 0.5) ? item : best,
+    );
+    innerHandAnchorX = innerHand.center.x;
+  } else {
+    innerHand = trackedPair.reduce((best, item) =>
+      Math.abs(item.center.x - innerHandAnchorX) <
+      Math.abs(best.center.x - innerHandAnchorX)
+        ? item
+        : best,
+    );
+  }
+  const outerHand = trackedPair.find((item) => item !== innerHand);
+  if (challengeModeActive) {
+    innerHandAnchorX = THREE.MathUtils.lerp(
+      innerHandAnchorX,
+      innerHand.center.x,
+      0.12,
+    );
+  }
+  const handMotionY = avgY;
   if (![gap, avgY, levelDiff].every(Number.isFinite)) {
     previousPalmY = null;
+    previousInnerPalmY = null;
+    previousOuterPalmY = null;
+    innerHandAnchorX = null;
+    pullHandsOutOfSync = false;
     return;
   }
 
@@ -1360,6 +1450,8 @@ function coachHands() {
     stillPoseSince = null;
     stillPoseReference = null;
     previousPalmY = handMotionY;
+    previousInnerPalmY = innerHand.center.y;
+    previousOuterPalmY = outerHand.center.y;
     raiseStrokeDistance = 0;
     lowerStrokeDistance = 0;
   }
@@ -1389,6 +1481,8 @@ function coachHands() {
     } else if (stillPoseSince !== null && now - stillPoseSince >= 3000) {
       handsPaused = true;
       previousPalmY = null;
+      previousInnerPalmY = null;
+      previousOuterPalmY = null;
       setCoach(
         "잠시 멈춤",
         "3초 동안 손 자세가 유지되어 흙을 고정했어요",
@@ -1409,8 +1503,29 @@ function coachHands() {
   // 위로 손을 옮기면 높아지고, 내리면 다시 낮아진다.
   let upwardDelta = 0;
   if (previousPalmY !== null) {
-    const upward = previousPalmY - handMotionY;
-    upwardDelta = upward;
+    let upward = previousPalmY - handMotionY;
+    if (
+      challengeModeActive &&
+      previousInnerPalmY !== null &&
+      previousOuterPalmY !== null
+    ) {
+      const innerMove = previousInnerPalmY - innerHand.center.y;
+      const outerMove = previousOuterPalmY - outerHand.center.y;
+      const movement = Math.max(Math.abs(innerMove), Math.abs(outerMove));
+      if (movement > 0.003) {
+        const movingTogether =
+          innerMove * outerMove > 0 &&
+          Math.abs(innerMove - outerMove) <= Math.max(0.02, movement * 0.4);
+        pullHandsOutOfSync = !movingTogether;
+      }
+      // A pull only counts when the inside and outside hands travel upward
+      // together, pinching the same band of clay instead of moving one hand alone.
+      if (pullHandsOutOfSync) upward = 0;
+      if (upward > 0 && !pullHandsOutOfSync)
+        upwardDelta = Math.min(upward, 0.02);
+    } else if (!challengeModeActive && upward > 0) {
+      upwardDelta = Math.min(upward, 0.02);
+    }
     liftAmount = THREE.MathUtils.clamp(liftAmount + upward * 3, 0, 1);
     if (coningDirection === 0) {
       if (upward > 0) raiseStrokeDistance += upward;
@@ -1425,7 +1540,9 @@ function coachHands() {
       else if (upward > 0)
         lowerStrokeDistance = Math.max(0, lowerStrokeDistance - upward * 1.5);
       if (lowerStrokeDistance >= 0.055) {
-        centeringCycles++;
+        if (challengeModeActive && clayHasDropped) cylinderPullCount++;
+        else centeringCycles++;
+        pullHeightThisStroke = 0;
         if (!clayHasDropped && tracked.length >= 2) {
           clayHasDropped = true;
           handsPaused = false;
@@ -1445,6 +1562,8 @@ function coachHands() {
     }
   }
   previousPalmY = handMotionY;
+  previousInnerPalmY = innerHand.center.y;
+  previousOuterPalmY = outerHand.center.y;
 
   if (performance.now() < sliceFeedbackUntil) {
     setCoach(
@@ -1464,11 +1583,16 @@ function coachHands() {
     // single fast movement can't make the cylinder jump several centimeters.
     if (clayHasDropped && upwardDelta > 0) {
       const smallPull = Math.min(upwardDelta, 0.035);
+      const increment = Math.min(
+        smallPull * 0.55,
+        Math.max(0, 0.2 - pullHeightThisStroke),
+      );
       targetHeight = THREE.MathUtils.clamp(
-        targetHeight + smallPull * 0.55,
+        targetHeight + increment,
         challengeStart.height,
         2.4,
       );
+      pullHeightThisStroke += increment;
     }
   } else {
     // In centering mode the height follows the hands directly.
@@ -1489,8 +1613,12 @@ function coachHands() {
         awaitingRegrasp
           ? "손을 떼고 있어요. 원통 모양을 그대로 유지해요"
           : "다음 단계 · 원통 만들기",
-        score >= 88 ? "곧은 원통 벽에 가까워요" : "안쪽 손으로 받치며 벽을 위로 끌어올려요",
-        `안쪽 손의 높이가 원통을 키워요 · 원통 점수 ${score}점`,
+        pullHandsOutOfSync
+          ? "안쪽 손과 바깥 손을 같은 속도로 함께 올려요"
+          : score >= 88
+            ? "곧은 원통 벽에 가까워요"
+            : "안쪽 손은 받치고, 바깥 손은 조금 더 눌러 함께 끌어올려요",
+        `당김 ${cylinderPullCount}회 · 한 번에 자라는 높이를 제한해요 · 원통 점수 ${score}점`,
       );
     }
     return;
@@ -1577,9 +1705,22 @@ function drawLandmarks() {
     [19, 20],
     [17, 0],
   ];
-  for (const hand of hands) {
+  const drawableHands = hands
+    .map((hand) => ({ hand, center: palm(hand) }))
+    .filter((item) => item.center);
+  const innerDrawableHand = challengeModeActive && drawableHands.length >= 2
+    ? drawableHands.reduce((best, item) => {
+        const anchor = innerHandAnchorX ?? 0.5;
+        return Math.abs(item.center.x - anchor) < Math.abs(best.center.x - anchor)
+          ? item
+          : best;
+      })
+    : null;
+  for (const { hand, center } of drawableHands) {
     const pts = pointsFor(hand);
     if (pts.length < 21) continue;
+    const isInnerHand = innerDrawableHand?.hand === hand;
+    const roleColor = isInnerHand ? "#ffd28e" : "#8fe4e0";
     const point = (p) => {
       const n = normalizedPoint(hand, p);
       if (!n) return { x: NaN, y: NaN };
@@ -1588,7 +1729,9 @@ function drawLandmarks() {
         y: cameraBox.top + offsetY + n.y * video.videoHeight * scale,
       };
     };
-    ctx.strokeStyle = "rgba(236, 191, 150, .8)";
+    ctx.strokeStyle = challengeModeActive
+      ? `${roleColor}cc`
+      : "rgba(236, 191, 150, .8)";
     ctx.lineWidth = 2.5;
     for (const [a, b] of connections) {
       if (
@@ -1612,7 +1755,13 @@ function drawLandmarks() {
       const fingertip = [4, 8, 12, 16, 20].includes(i);
       const radius = fingertip ? 6 : 4.5;
       ctx.beginPath();
-      ctx.fillStyle = fingertip ? "#ffd08a" : "#9be4a6";
+      ctx.fillStyle = challengeModeActive
+        ? fingertip
+          ? roleColor
+          : `${roleColor}cc`
+        : fingertip
+          ? "#ffd08a"
+          : "#9be4a6";
       ctx.arc(q.x, q.y, radius, 0, Math.PI * 2);
       ctx.fill();
       ctx.beginPath();
@@ -1620,6 +1769,16 @@ function drawLandmarks() {
       ctx.lineWidth = 1.5;
       ctx.arc(q.x, q.y, radius, 0, Math.PI * 2);
       ctx.stroke();
+    }
+    if (challengeModeActive) {
+      const labelPoint = point(pts[0]);
+      if (Number.isFinite(labelPoint.x) && Number.isFinite(labelPoint.y)) {
+        ctx.font = "700 14px system-ui, sans-serif";
+        ctx.textAlign = "left";
+        ctx.textBaseline = "bottom";
+        ctx.fillStyle = roleColor;
+        ctx.fillText(isInnerHand ? "안쪽 손" : "바깥 손", labelPoint.x + 8, labelPoint.y - 8);
+      }
     }
   }
 }
@@ -1696,11 +1855,18 @@ startButton.addEventListener("click", async () => {
 
 document.querySelector("#reset").addEventListener("click", () => {
   previousPalmY = null;
+  previousInnerPalmY = null;
+  previousOuterPalmY = null;
+  innerHandAnchorX = null;
+  palmCenterFilters = [];
+  pullHandsOutOfSync = false;
   liftAmount = 0;
   coningDirection = 0;
   raiseStrokeDistance = 0;
   lowerStrokeDistance = 0;
   centeringCycles = 0;
+  cylinderPullCount = 0;
+  pullHeightThisStroke = 0;
   centeringSmoothness = 0;
   handPoseRoughness = 0;
   clayHasDropped = false;
