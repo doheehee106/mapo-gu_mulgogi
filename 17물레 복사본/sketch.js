@@ -26,6 +26,7 @@ const passwordViewEl = document.querySelector("#password-view");
 const passwordTitleEl = document.querySelector("#password-title");
 const passwordInputEl = document.querySelector("#profile-password");
 const passwordErrorEl = document.querySelector("#password-error");
+const passwordFormEl = document.querySelector("#profile-password-form");
 const centeringModeTab = document.querySelector("#centering-mode-tab");
 const challengeModeTab = document.querySelector("#challenge-mode-tab");
 const challengeCard = document.querySelector("#challenge-card");
@@ -952,7 +953,7 @@ async function passwordDigest(value) {
   ).join("");
 }
 
-document.querySelector("#profile-password-form").addEventListener("submit", async (event) => {
+passwordFormEl.addEventListener("submit", async (event) => {
   event.preventDefault();
   if (pendingProfileIndex === null) return;
   const entered = passwordInputEl.value.trim().normalize("NFC");
@@ -981,6 +982,13 @@ document.querySelector("#profile-password-form").addEventListener("submit", asyn
   } catch (error) {
     console.error("프로필 암호 확인 실패:", error);
     passwordErrorEl.textContent = "암호를 확인하지 못했어요. HTTPS 주소로 다시 열어주세요.";
+  }
+});
+
+passwordInputEl.addEventListener("keydown", (event) => {
+  if (event.key === "Enter") {
+    event.preventDefault();
+    passwordFormEl.requestSubmit();
   }
 });
 
