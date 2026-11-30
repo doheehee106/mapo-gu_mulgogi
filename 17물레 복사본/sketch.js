@@ -130,9 +130,12 @@ wheel.material.depthWrite = false;
 scene.add(wheel);
 
 const clayGeometry = new THREE.BufferGeometry();
-// A single outside profile: this scene stops before opening the clay.
-const rings = 64;
+// A revolved cross-section with an outer wall, lip, inner wall, and floor.
+const rings = 96;
 const sides = 96;
+const outerRows = 40;
+const innerRows = 40;
+const floorRows = rings - outerRows - innerRows;
 const positions = new Float32Array((rings + 1) * (sides + 1) * 3);
 const indices = [];
 for (let row = 0; row < rings; row++) {
@@ -223,7 +226,7 @@ function updateChallengeUI() {
     challengeScoreEl.textContent = scoreText;
   let feedback;
   if (!clayHasDropped) {
-    feedback = "양손을 올렸다 내려 흙을 만든 뒤 모양을 빚어요.";
+    feedback = "낮은 흙을 올린 뒤, 한 손은 구멍 안으로 넣어 벽을 받쳐요.";
   } else if (score >= 88) {
     feedback = "벽 높이와 폭이 목표 원통에 가까워요. 두께를 고르게 유지해요.";
   } else if (Math.abs(clayHeight - challengeTarget.height) > 0.35) {
@@ -257,12 +260,16 @@ function setChallengeMode(enabled) {
     if (!clayHasDropped) {
       clayRadius = targetRadius = challengeStart.radius;
       clayHeight = targetHeight = challengeStart.height;
+      clayHasDropped = true;
+      clay.visible = true;
+      clay.position.y = 0.11;
+      clayDropVelocity = 0;
       saveFriendState();
     }
     setCoach(
       "다음 단계 · 원통 만들기",
-      clayHasDropped ? "양손을 안쪽에 모아 원통 벽을 끌어올려요" : "낮은 흙에서 원통 벽을 조금씩 올려요",
-      "손을 천천히 위로 움직이면 원통이 자라요. 손을 떼고 바깥으로 벌리면 모양이 고정돼요.",
+      clayHasDropped ? "한 손은 구멍 안쪽, 다른 손은 바깥 벽에 대세요" : "낮은 흙에서 원통 벽을 조금씩 올려요",
+      "화면 가운데 쪽 손으로 안쪽 벽을 받치고, 반대 손은 외벽을 지지해요. 안쪽 손을 천천히 위로 끌어올려요.",
     );
     updateChallengeUI();
   } else {
@@ -333,9 +340,37 @@ function updateClay() {
     return Math.max(0.012, clayRadius * profile - indentation);
   };
   for (let row = 0; row <= rings; row++) {
-    const v = row / rings;
-    const radius = outerRadiusAt(v);
-    const y = baseY + v * clayHeight;
+    let v;
+    let radius;
+    let y;
+    if (row <= outerRows) {
+      // Outside wall rises from the foot to the lip.
+      v = row / outerRows;
+      radius = outerRadiusAt(v);
+      y = baseY + v * clayHeight;
+    } else if (row <= outerRows + innerRows) {
+      // Connect the outer wall to an open mouth and the inner wall.
+      const innerStep = row - outerRows - 1;
+      const innerT = innerStep / (innerRows - 1);
+      v = 1 - innerT;
+      const wallThickness = THREE.MathUtils.clamp(clayRadius * 0.22, 0.08, 0.16);
+      radius = Math.max(0.018, outerRadiusAt(v) - wallThickness);
+      const floorThickness = Math.min(0.12, clayHeight * 0.22);
+      y = baseY + clayHeight - innerT * (clayHeight - floorThickness);
+    } else {
+      // Close the inside floor while leaving the cylinder mouth open.
+      const floorT =
+        (row - outerRows - innerRows) / Math.max(1, floorRows);
+      v = 0;
+      const wallThickness = THREE.MathUtils.clamp(clayRadius * 0.22, 0.08, 0.16);
+      const floorThickness = Math.min(0.12, clayHeight * 0.22);
+      const innerBaseRadius = Math.max(
+        0.018,
+        outerRadiusAt(0) - wallThickness,
+      );
+      radius = THREE.MathUtils.lerp(innerBaseRadius, 0.012, floorT);
+      y = baseY + floorThickness;
+    }
     for (let col = 0; col <= sides; col++) {
       const u = col / sides;
       const angle = u * Math.PI * 2;
@@ -749,6 +784,13 @@ function selectFriend(index) {
   handPoseRoughness = state.handPoseRoughness;
   clayHasDropped = state.clayHasDropped;
   clay.visible = clayHasDropped;
+  if (challengeModeActive && !clayHasDropped) {
+    clayRadius = targetRadius = challengeStart.radius;
+    clayHeight = targetHeight = challengeStart.height;
+    clayHasDropped = true;
+    clay.visible = true;
+    saveFriendState();
+  }
   clay.position.y = 0.11;
   clayDropVelocity = 0;
   previousPalmY = null;
@@ -1222,12 +1264,16 @@ function coachHands() {
       setCoach(
         "손 위치 확인",
         challengeModeActive && clayHasDropped
-          ? "손을 떼어도 원통 모양은 그대로 멈춰 있어요"
+          ? awaitingRegrasp
+            ? "손을 떼어도 원통 모양은 그대로 멈춰 있어요"
+            : "한 손은 구멍 안쪽, 다른 손은 바깥 벽에 놓으세요"
           : awaitingRegrasp
             ? "양손을 다시 보여주고 흙을 감싸주세요"
             : "화면에서 손이 사라져도 흙 모양은 유지돼요",
         challengeModeActive && clayHasDropped
-          ? "다시 만들려면 양손을 흙 가까이 모아 벽을 감싸주세요."
+          ? awaitingRegrasp
+            ? "다시 만들려면 양손을 흙 가까이 모아 벽을 감싸주세요."
+            : "안쪽 손으로 원통 벽을 받치고, 바깥 손은 벽에 가볍게 대요."
           : awaitingRegrasp
             ? "양손으로 흙을 감싸면 마지막 모양에서 이어서 연습할 수 있어요."
             : "양손이 다시 보이면 이어서 연습할 수 있어요.",
@@ -1255,14 +1301,20 @@ function coachHands() {
     stillPoseReference = null;
   }
   handsMissingSince = null;
-  const pair = tracked
+  const trackedPair = tracked
     .slice(0, 2)
-    .map((item) => item.center)
-    .sort((a, b) => a.x - b.x);
+    .sort((a, b) => a.center.x - b.center.x);
+  const pair = trackedPair.map((item) => item.center);
   const [left, right] = pair;
   const gap = pair.length > 1 ? Math.abs(right.x - left.x) : 0.25;
   const avgY = pair.reduce((sum, point) => sum + point.y, 0) / pair.length;
   const levelDiff = pair.length > 1 ? Math.abs(left.y - right.y) : 0;
+  // In the front-facing camera view, the hand closest to the wheel axis is
+  // treated as the inner hand; the other hand supports the outside wall.
+  const innerHand = trackedPair.reduce((best, item) =>
+    Math.abs(item.center.x - 0.5) < Math.abs(best.center.x - 0.5) ? item : best,
+  );
+  const handMotionY = challengeModeActive ? innerHand.center.y : avgY;
   if (![gap, avgY, levelDiff].every(Number.isFinite)) {
     previousPalmY = null;
     return;
@@ -1307,7 +1359,7 @@ function coachHands() {
     handsPaused = false;
     stillPoseSince = null;
     stillPoseReference = null;
-    previousPalmY = avgY;
+    previousPalmY = handMotionY;
     raiseStrokeDistance = 0;
     lowerStrokeDistance = 0;
   }
@@ -1357,7 +1409,7 @@ function coachHands() {
   // 위로 손을 옮기면 높아지고, 내리면 다시 낮아진다.
   let upwardDelta = 0;
   if (previousPalmY !== null) {
-    const upward = previousPalmY - avgY;
+    const upward = previousPalmY - handMotionY;
     upwardDelta = upward;
     liftAmount = THREE.MathUtils.clamp(liftAmount + upward * 3, 0, 1);
     if (coningDirection === 0) {
@@ -1392,7 +1444,7 @@ function coachHands() {
       }
     }
   }
-  previousPalmY = avgY;
+  previousPalmY = handMotionY;
 
   if (performance.now() < sliceFeedbackUntil) {
     setCoach(
@@ -1428,15 +1480,15 @@ function coachHands() {
       setCoach(
         "다음 단계 · 원통 만들기",
         "양손을 올렸다 내려 낮은 흙을 물레에 올려주세요",
-        "낮은 흙이 올라오면 양손을 안쪽에 모아 벽을 위로 끌어올려요.",
+        "한 손은 구멍 안쪽, 다른 손은 외벽에 대고 안쪽 손을 아래에서 위로 당겨요.",
       );
     } else {
       setCoach(
         awaitingRegrasp
           ? "손을 떼고 있어요. 원통 모양을 그대로 유지해요"
           : "다음 단계 · 원통 만들기",
-        score >= 88 ? "곧은 원통 벽에 가까워요" : "양손을 안쪽에 모아 벽을 위로 끌어올려요",
-        `손을 위로 움직이면 원통이 자라요 · 원통 점수 ${score}점`,
+        score >= 88 ? "곧은 원통 벽에 가까워요" : "안쪽 손으로 받치며 벽을 위로 끌어올려요",
+        `안쪽 손의 높이가 원통을 키워요 · 원통 점수 ${score}점`,
       );
     }
     return;
