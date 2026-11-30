@@ -89,6 +89,7 @@ let awaitingRegrasp = false;
 let handsMissingSince = null;
 let stillPoseSince = null;
 let stillPoseReference = null;
+let cylinderWidthLockUntil = 0;
 let liftAmount = 0;
 let coningDirection = 0;
 let raiseStrokeDistance = 0;
@@ -1554,6 +1555,8 @@ function coachHands() {
     previousPalmY = handMotionY;
     previousInnerPalmY = innerHand.center.y;
     previousOuterPalmY = outerHand.center.y;
+    targetRadius = clayRadius;
+    cylinderWidthLockUntil = now + 1000;
     raiseStrokeDistance = 0;
     lowerStrokeDistance = 0;
   }
@@ -1643,8 +1646,11 @@ function coachHands() {
       else if (upward > 0)
         lowerStrokeDistance = Math.max(0, lowerStrokeDistance - upward * 1.5);
       if (lowerStrokeDistance >= 0.055) {
-        if (challengeModeActive && clayHasDropped) cylinderPullCount++;
-        else centeringCycles++;
+        if (challengeModeActive && clayHasDropped) {
+          cylinderPullCount++;
+          targetRadius = clayRadius;
+          cylinderWidthLockUntil = now + 1000;
+        } else centeringCycles++;
         pullHeightThisStroke = 0;
         if (!clayHasDropped && tracked.length >= 2) {
           clayHasDropped = true;
@@ -1680,7 +1686,12 @@ function coachHands() {
   // 손 사이 간격과 현재 손 높이에 맞춰 흙의 전체 폭과 높이도 연속적으로 반응.
   if (!challengeModeActive) {
     targetRadius = THREE.MathUtils.clamp(0.48 + gap * 1.55, 0.52, 1.12);
-  } else if (clayHasDropped && upwardDelta > 0 && !pullHandsOutOfSync) {
+  } else if (
+    clayHasDropped &&
+    upwardDelta > 0 &&
+    !pullHandsOutOfSync &&
+    now >= cylinderWidthLockUntil
+  ) {
     // In cylinder practice, width responds during an upward pull only. Moving
     // hands back down to reset for the next pull must not reshape the clay.
     targetRadius = THREE.MathUtils.clamp(0.36 + gap * 1.05, 0.52, 0.92);
