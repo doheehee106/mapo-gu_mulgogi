@@ -1575,7 +1575,8 @@ function coachHands() {
       poseSample.every(
         (value, index) =>
           Math.abs(value - stillPoseReference[index]) <=
-          (index < 4 ? 0.022 : 0.12),
+          // Ignore small landmark jitter so the pause timer stays continuous.
+          (index < 4 ? 0.035 : 0.16),
       );
     if (!samePose) {
       stillPoseReference = poseSample;
