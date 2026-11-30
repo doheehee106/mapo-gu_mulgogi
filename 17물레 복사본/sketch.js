@@ -105,6 +105,7 @@ let handsMissingSince = null;
 let stillPoseSince = null;
 let stillPoseReference = null;
 let cylinderWidthLockUntil = 0;
+let cylinderGapFiltered = null;
 let liftAmount = 0;
 let coningDirection = 0;
 let raiseStrokeDistance = 0;
@@ -311,6 +312,7 @@ function updateChallengeUI() {
 }
 
 function setChallengeMode(enabled) {
+  cylinderGapFiltered = null;
   previousPalmY = null;
   previousInnerPalmY = null;
   previousOuterPalmY = null;
@@ -926,6 +928,7 @@ function selectFriend(index) {
   previousOuterPalmY = null;
   innerHandAnchorX = null;
   palmCenterFilters = [];
+  cylinderGapFiltered = null;
   pullHandsOutOfSync = false;
   handsPaused = false;
   awaitingRegrasp = false;
@@ -1601,6 +1604,12 @@ function coachHands() {
   const pair = trackedPair.map((item) => item.center);
   const [left, right] = pair;
   const gap = pair.length > 1 ? Math.abs(right.x - left.x) : 0.25;
+  if (challengeModeActive) {
+    cylinderGapFiltered =
+      cylinderGapFiltered === null
+        ? gap
+        : THREE.MathUtils.lerp(cylinderGapFiltered, gap, 0.08);
+  }
   const avgY = pair.reduce((sum, point) => sum + point.y, 0) / pair.length;
   const levelDiff = pair.length > 1 ? Math.abs(left.y - right.y) : 0;
   // In the front-facing camera view, the hand closest to the wheel axis is
@@ -1818,7 +1827,12 @@ function coachHands() {
   ) {
     // In cylinder practice, width responds during an upward pull only. Moving
     // hands back down to reset for the next pull must not reshape the clay.
-    targetRadius = THREE.MathUtils.clamp(0.36 + gap * 1.05, 0.52, 0.92);
+    const steadyRadius = THREE.MathUtils.clamp(
+      0.52 + (cylinderGapFiltered ?? gap) * 0.48,
+      0.52,
+      0.82,
+    );
+    targetRadius = THREE.MathUtils.lerp(targetRadius, steadyRadius, 0.04);
   }
   if (challengeModeActive) {
     // Repeated upward pulls add height gradually; clamp tracking spikes so a
@@ -2022,7 +2036,7 @@ function animate() {
     updateMouthTracking();
   }
   updateChallengeUI();
-  clayRadius += (targetRadius - clayRadius) * 0.09;
+  clayRadius += (targetRadius - clayRadius) * (challengeModeActive ? 0.035 : 0.09);
   clayHeight +=
     (targetHeight - clayHeight) * (challengeModeActive ? 0.1 : 0.22);
   updateWireCut();
