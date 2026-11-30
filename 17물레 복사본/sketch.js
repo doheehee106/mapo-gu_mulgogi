@@ -748,7 +748,18 @@ function renderScoreFeed() {
     const message = document.createElement("strong");
     message.textContent = `${friendNames[entry.friend]} ${entry.score}점 기록!`;
     const time = document.createElement("time");
-    time.textContent = entry.time || "";
+    const timestamp = Number(entry.timestamp);
+    if (Number.isFinite(timestamp) && timestamp > 0) {
+      const date = new Date(timestamp);
+      time.dateTime = date.toISOString();
+      time.textContent = `${new Intl.DateTimeFormat("en-US", {
+        timeZone: "Asia/Seoul",
+        month: "numeric",
+        day: "2-digit",
+      }).format(date)} ${entry.time || ""}`;
+    } else {
+      time.textContent = entry.time || "";
+    }
     row.append(stage, message, time);
     scoreFeedListEl.appendChild(row);
   });
