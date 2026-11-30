@@ -228,8 +228,8 @@ function cylinderRadiusAt(v) {
 
 function getChallengeScore() {
   if (!clayHasDropped) return 0;
-  // Grade the actual outside wall rings, independent of pot size, height,
-  // hand pose, pull count, or the user's personalized coaching profile.
+  // Grade the actual outside wall rings. Pot size and height are unrestricted;
+  // technique and repeated pulls still contribute to the final score.
   const positions = clayGeometry.attributes.position.array;
   const ringMeans = [];
   let radialVariationTotal = 0;
@@ -265,7 +265,7 @@ function getChallengeScore() {
   const verticalVariation = Math.sqrt(verticalVariance) / meanRadius;
   const aroundWallVariation = radialVariationTotal / sampledRings;
 
-  // Small tracking ripples are acceptable; a round, upright wall earns 100.
+  // Small tracking ripples are acceptable; a round, upright wall earns full form credit.
   const roundness = THREE.MathUtils.clamp(
     1 - Math.max(0, aroundWallVariation - 0.035) / 0.18,
     0,
@@ -276,7 +276,16 @@ function getChallengeScore() {
     0,
     1,
   );
-  return Math.round(Math.min(roundness, uprightness) * 100);
+  const formQuality = Math.min(roundness, uprightness);
+  const handQuality =
+    THREE.MathUtils.clamp(
+      1 - Math.max(0, handPoseRoughness - 0.15) / 0.55,
+      0,
+      1,
+    ) * (pullHandsOutOfSync ? 0.55 : 1);
+  const repetitionQuality = THREE.MathUtils.clamp(cylinderPullCount / 8, 0, 1);
+  const repetitionFactor = 0.45 + repetitionQuality * 0.55;
+  return Math.round(formQuality * handQuality * repetitionFactor * 100);
 }
 
 function updateChallengeUI() {
@@ -289,9 +298,13 @@ function updateChallengeUI() {
   if (!clayHasDropped) {
     feedback = "낮은 흙을 올린 뒤, 한 손은 구멍 안으로 넣어 벽을 받쳐요.";
   } else if (score === 100) {
-    feedback = "원통 벽이 둥글고 곧게 섰어요. 100점!";
+    feedback = "둥근 원통, 안정된 손 자세, 반복 끌어올리기를 모두 해냈어요. 100점!";
+  } else if (pullHandsOutOfSync) {
+    feedback = "두 손을 같은 높이에서 함께 올려 원통 벽을 받쳐요.";
+  } else if (cylinderPullCount < 8) {
+    feedback = `크기와 높이는 자유예요. 둥근 벽을 유지하며 나눠 끌어올려요 · ${cylinderPullCount}/8회`;
   } else {
-    feedback = "크기와 높이는 자유롭게 만들고, 벽을 둥글고 곧게 세워요.";
+    feedback = "손 자세를 안정시키고 원통 벽의 둥근 단면과 수직을 다듬어요.";
   }
   if (challengeFeedbackEl.textContent !== feedback)
     challengeFeedbackEl.textContent = feedback;
