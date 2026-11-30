@@ -238,7 +238,7 @@ function updateChallengeUI() {
   if (!clayHasDropped) {
     feedback = "낮은 흙을 올린 뒤, 한 손은 구멍 안으로 넣어 벽을 받쳐요.";
   } else if (pullHandsOutOfSync) {
-    feedback = "안쪽 손과 바깥 손을 같은 높이에서 함께 천천히 올려요.";
+    feedback = "두 손을 같은 높이에서 함께 천천히 올려요.";
   } else if (score >= 88) {
     feedback = "벽 높이와 폭이 목표 원통에 가까워요. 두께를 고르게 유지해요.";
   } else if (Math.abs(clayHeight - challengeTarget.height) > 0.35) {
@@ -288,8 +288,8 @@ function setChallengeMode(enabled) {
     }
     setCoach(
       "다음 단계 · 원통 만들기",
-      clayHasDropped ? "한 손은 구멍 안쪽, 다른 손은 바깥 벽에 대세요" : "낮은 흙에서 원통 벽을 조금씩 올려요",
-      "화면 가운데 손은 안쪽에서 받치고, 바깥 손은 조금 더 눌러요. 두 손을 함께 천천히 올려요.",
+      clayHasDropped ? "양손을 원통 양옆에 두고 벽을 받쳐요" : "낮은 흙에서 원통 벽을 조금씩 올려요",
+      "두 손으로 원통 벽을 양쪽에서 받치고 같은 속도로 천천히 올려요.",
     );
     updateChallengeUI();
   } else {
@@ -1333,14 +1333,14 @@ function coachHands() {
         challengeModeActive && clayHasDropped
           ? awaitingRegrasp
             ? "손을 떼어도 원통 모양은 그대로 멈춰 있어요"
-            : "한 손은 구멍 안쪽, 다른 손은 바깥 벽에 놓으세요"
+            : "양손을 원통 양옆에 놓으세요"
           : awaitingRegrasp
             ? "양손을 다시 보여주고 흙을 감싸주세요"
             : "화면에서 손이 사라져도 흙 모양은 유지돼요",
         challengeModeActive && clayHasDropped
           ? awaitingRegrasp
             ? "다시 만들려면 양손을 흙 가까이 모아 벽을 감싸주세요."
-            : "안쪽 손으로 원통 벽을 받치고, 바깥 손은 벽에 가볍게 대요."
+            : "두 손으로 원통 벽을 양쪽에서 받쳐요."
           : awaitingRegrasp
             ? "양손으로 흙을 감싸면 마지막 모양에서 이어서 연습할 수 있어요."
             : "양손이 다시 보이면 이어서 연습할 수 있어요.",
@@ -1606,7 +1606,7 @@ function coachHands() {
       setCoach(
         "다음 단계 · 원통 만들기",
         "양손을 올렸다 내려 낮은 흙을 물레에 올려주세요",
-        "한 손은 구멍 안쪽, 다른 손은 외벽에 대고 안쪽 손을 아래에서 위로 당겨요.",
+        "두 손으로 벽을 받친 채 아래에서 위로 천천히 당겨요.",
       );
     } else {
       setCoach(
@@ -1614,10 +1614,10 @@ function coachHands() {
           ? "손을 떼고 있어요. 원통 모양을 그대로 유지해요"
           : "다음 단계 · 원통 만들기",
         pullHandsOutOfSync
-          ? "안쪽 손과 바깥 손을 같은 속도로 함께 올려요"
+          ? "두 손을 같은 속도로 함께 올려요"
           : score >= 88
             ? "곧은 원통 벽에 가까워요"
-            : "안쪽 손은 받치고, 바깥 손은 조금 더 눌러 함께 끌어올려요",
+            : "원통 벽의 양쪽을 받치고 천천히 끌어올려요",
         `당김 ${cylinderPullCount}회 · 한 번에 자라는 높이를 제한해요 · 원통 점수 ${score}점`,
       );
     }
@@ -1769,16 +1769,6 @@ function drawLandmarks() {
       ctx.lineWidth = 1.5;
       ctx.arc(q.x, q.y, radius, 0, Math.PI * 2);
       ctx.stroke();
-    }
-    if (challengeModeActive) {
-      const labelPoint = point(pts[0]);
-      if (Number.isFinite(labelPoint.x) && Number.isFinite(labelPoint.y)) {
-        ctx.font = "700 14px system-ui, sans-serif";
-        ctx.textAlign = "left";
-        ctx.textBaseline = "bottom";
-        ctx.fillStyle = roleColor;
-        ctx.fillText(isInnerHand ? "안쪽 손" : "바깥 손", labelPoint.x + 8, labelPoint.y - 8);
-      }
     }
   }
 }
