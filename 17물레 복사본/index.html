@@ -219,6 +219,14 @@
         box-shadow: 0 0 8px #91d7b0aa;
         content: "";
       }
+      .live-tag.pending::before {
+        background: #e8b88a;
+        box-shadow: 0 0 8px #e8b88a88;
+      }
+      .live-tag.error::before {
+        background: #ed8585;
+        box-shadow: 0 0 8px #ed858588;
+      }
       #score-feed-list {
         display: flex;
         flex-direction: column;
@@ -672,7 +680,7 @@
         </p>
         <section class="activity-feed" aria-label="친구들의 실시간 점수 기록">
           <div class="activity-feed-heading">
-            <span>친구 기록 알림</span><span class="live-tag">LIVE</span>
+            <span>친구 기록 알림</span><span class="live-tag pending" id="feed-sync-status">공유 설정 필요</span>
           </div>
           <div id="score-feed-list" aria-live="polite" aria-relevant="additions">
             <p class="score-feed-empty">친구들이 흙을 기록하면 점수가 여기에 떠요.</p>

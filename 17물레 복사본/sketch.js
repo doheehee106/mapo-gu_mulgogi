@@ -1,4 +1,6 @@
 import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js";
+import { connectSharedScoreFeed } from "./shared-feed.js";
+import { isFirebaseConfigured } from "./firebase-config.js";
 
 const stageElement = document.querySelector("#stage");
 let video = null;
@@ -56,6 +58,10 @@ const friendStates = friendNames.map(() => ({
 let recordsByFriend = loadRecords();
 const scoreFeedStoreKey = "wheel-clay-score-feed-v1";
 let scoreFeed = loadScoreFeed();
+let sharedScoreFeed = [];
+let sharedScoreClient = null;
+let pendingSharedScores = [];
+const feedSyncStatusEl = document.querySelector("#feed-sync-status");
 let handPose;
 let faceLandmarker = null;
 let lastFaceInference = 0;
@@ -714,14 +720,22 @@ function persistScoreFeed() {
 
 function renderScoreFeed() {
   scoreFeedListEl.replaceChildren();
-  if (!scoreFeed.length) {
+  const uniqueEntries = new Map();
+  [...scoreFeed, ...sharedScoreFeed].forEach((entry) => {
+    const key = `${entry.friend}|${entry.timestamp}|${entry.stage}|${entry.score}`;
+    uniqueEntries.set(key, entry);
+  });
+  const visibleEntries = [...uniqueEntries.values()]
+    .sort((a, b) => Number(b.timestamp || 0) - Number(a.timestamp || 0))
+    .slice(0, 16);
+  if (!visibleEntries.length) {
     const empty = document.createElement("p");
     empty.className = "score-feed-empty";
     empty.textContent = "친구들이 흙을 기록하면 점수가 여기에 떠요.";
     scoreFeedListEl.appendChild(empty);
     return;
   }
-  scoreFeed.forEach((entry) => {
+  visibleEntries.forEach((entry) => {
     const row = document.createElement("div");
     row.className = "score-feed-entry";
     const stage = document.createElement("span");
@@ -908,6 +922,44 @@ renderRecords();
 renderScoreFeed();
 if (scoreFeed.length) persistScoreFeed();
 
+connectSharedScoreFeed({
+  onEntries(entries) {
+    sharedScoreFeed = entries;
+    renderScoreFeed();
+  },
+  onStatus(message, state) {
+    feedSyncStatusEl.textContent = message;
+    feedSyncStatusEl.classList.remove("pending", "connected", "error");
+    feedSyncStatusEl.classList.add(state);
+  },
+})
+  .then((client) => {
+    sharedScoreClient = client;
+    if (sharedScoreClient && pendingSharedScores.length) {
+      const queued = pendingSharedScores.splice(0);
+      queued.forEach((entry) => publishSharedScore(entry));
+    }
+  })
+  .catch((error) => {
+    console.error("친구 기록 공유 연결 실패:", error);
+    feedSyncStatusEl.textContent = "연결 오류 · 설정 확인";
+    feedSyncStatusEl.classList.remove("pending", "connected");
+    feedSyncStatusEl.classList.add("error");
+  });
+
+function publishSharedScore(entry) {
+  if (!sharedScoreClient) {
+    if (isFirebaseConfigured()) pendingSharedScores.push(entry);
+    return;
+  }
+  sharedScoreClient.publish(entry).catch((error) => {
+    console.error("친구 점수 저장 실패:", error);
+    feedSyncStatusEl.textContent = "저장 실패 · 권한 확인";
+    feedSyncStatusEl.classList.remove("pending", "connected");
+    feedSyncStatusEl.classList.add("error");
+  });
+}
+
 async function loadFaceLandmarker() {
   const { FaceLandmarker, FilesetResolver } =
     await import("https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.21/+esm");
@@ -1013,10 +1065,12 @@ function recordClaySnapshot() {
   recordsByFriend[activeFriend] = recordsByFriend[activeFriend].slice(0, 10);
   scoreFeed.unshift({ friend: activeFriend, score, time, timestamp, stage });
   scoreFeed = scoreFeed.slice(0, 16);
+  const sharedEntry = { friend: activeFriend, score, time, timestamp, stage };
   persistRecords();
   persistScoreFeed();
   renderRecords();
   renderScoreFeed();
+  publishSharedScore(sharedEntry);
   mouthStatusEl.textContent = `${friendNames[activeFriend]} 흙 모양을 ${score}점으로 저장했어요`;
 }
 

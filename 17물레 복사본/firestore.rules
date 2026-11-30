@@ -1,0 +1,32 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /scoreRooms/{roomId}/entries/{entryId} {
+      function validScoreEntry() {
+        return request.resource.data.keys().hasAll([
+            'friend', 'score', 'stage', 'time', 'timestamp', 'createdAt'
+          ])
+          && request.resource.data.keys().hasOnly([
+            'friend', 'score', 'stage', 'time', 'timestamp', 'createdAt'
+          ])
+          && request.resource.data.friend is int
+          && request.resource.data.friend >= 0
+          && request.resource.data.friend <= 4
+          && request.resource.data.score is int
+          && request.resource.data.score >= 0
+          && request.resource.data.score <= 100
+          && request.resource.data.stage in ['centering', 'cylinder']
+          && request.resource.data.time is string
+          && request.resource.data.time.size() <= 20
+          && request.resource.data.timestamp is int
+          && request.resource.data.createdAt == request.time;
+      }
+
+      allow read: if request.auth != null && roomId == 'friends-five';
+      allow create: if request.auth != null
+        && roomId == 'friends-five'
+        && validScoreEntry();
+      allow update, delete: if false;
+    }
+  }
+}
