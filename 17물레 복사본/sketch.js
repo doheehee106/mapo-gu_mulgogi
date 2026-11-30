@@ -50,10 +50,10 @@ let passwordPromptFromWelcome = true;
 const friendPoseProfiles = [
   // 도희는 손 간격·굽힘·높이·중앙 정렬 허용범위를 넓혀 자연스러운 손 차이를 받아들여요.
   { gapPalmWidths: 2.18, gapTolerancePalmWidths: 0.95, curl: 0.42, curlTolerance: 0.70, levelTolerance: 0.072, centerTolerance: 0.38, weights: [0.30, 0.24, 0.18, 0.28], cue: "손가락을 부드럽게 구부려 흙을 감싸요." },
-  { gapPalmWidths: 2.30, gapTolerancePalmWidths: 0.80, curl: 0.39, curlTolerance: 0.54, levelTolerance: 0.060, centerTolerance: 0.31, weights: [0.29, 0.27, 0.16, 0.28], cue: "손 사이를 조금 넓혀 바깥을 받쳐요." },
-  { gapPalmWidths: 2.08, gapTolerancePalmWidths: 0.72, curl: 0.46, curlTolerance: 0.56, levelTolerance: 0.052, centerTolerance: 0.29, weights: [0.32, 0.22, 0.18, 0.28], cue: "손가락 힘을 살짝 풀고 흙을 받아요." },
-  { gapPalmWidths: 2.36, gapTolerancePalmWidths: 0.84, curl: 0.40, curlTolerance: 0.53, levelTolerance: 0.063, centerTolerance: 0.32, weights: [0.27, 0.25, 0.18, 0.30], cue: "양손 높이를 비슷하게 유지해요." },
-  { gapPalmWidths: 2.12, gapTolerancePalmWidths: 0.74, curl: 0.44, curlTolerance: 0.55, levelTolerance: 0.057, centerTolerance: 0.28, weights: [0.31, 0.23, 0.16, 0.30], cue: "손을 살짝 좁혀 중심을 감싸요." },
+  { gapPalmWidths: 2.30, gapTolerancePalmWidths: 1.05, curl: 0.39, curlTolerance: 0.72, levelTolerance: 0.080, centerTolerance: 0.40, weights: [0.29, 0.27, 0.16, 0.28], cue: "손 사이를 조금 넓혀 바깥을 받쳐요." },
+  { gapPalmWidths: 2.08, gapTolerancePalmWidths: 0.96, curl: 0.46, curlTolerance: 0.74, levelTolerance: 0.072, centerTolerance: 0.38, weights: [0.32, 0.22, 0.18, 0.28], cue: "손가락 힘을 살짝 풀고 흙을 받아요." },
+  { gapPalmWidths: 2.36, gapTolerancePalmWidths: 1.10, curl: 0.40, curlTolerance: 0.70, levelTolerance: 0.082, centerTolerance: 0.41, weights: [0.27, 0.25, 0.18, 0.30], cue: "양손 높이를 비슷하게 유지해요." },
+  { gapPalmWidths: 2.12, gapTolerancePalmWidths: 0.98, curl: 0.44, curlTolerance: 0.72, levelTolerance: 0.075, centerTolerance: 0.37, weights: [0.31, 0.23, 0.16, 0.30], cue: "손을 살짝 좁혀 중심을 감싸요." },
 ];
 // 도희 탭의 속도를 기준으로, 뒤의 친구 탭은 한 단계씩 빨라져요.
 const friendWheelSpeeds = [0.035, 0.04, 0.045, 0.05, 0.055];
@@ -681,8 +681,9 @@ function setCoach(step, message, detail) {
   stepEl.textContent = step;
   messageEl.textContent = message;
   const detailParts = detail ? [detail] : [];
+  detailParts.push(`표면 정돈 ${Math.round(centeringSmoothness * 100)}%`);
   if (lastDetectionTime > 0) {
-    detailParts.push(`손 모양 오차 ${Math.round(handPoseRoughness * 100)}%`);
+    detailParts.push(`손 모양 오차 ${Math.round(Math.min(handPoseRoughness, 0.3) * 100)}%`);
   }
   if (clayHasDropped && !handsPaused && !awaitingRegrasp && stillPoseSince !== null) {
     const remaining = Math.max(
@@ -906,7 +907,7 @@ function selectFriend(index) {
   cylinderPullCount = state.cylinderPullCount || 0;
   pullHeightThisStroke = 0;
   centeringSmoothness = state.centeringSmoothness;
-  handPoseRoughness = state.handPoseRoughness;
+  handPoseRoughness = THREE.MathUtils.clamp(state.handPoseRoughness || 0, 0, 0.3);
   clayHasDropped = state.clayHasDropped;
   clay.visible = clayHasDropped;
   if (challengeModeActive && !clayHasDropped) {
@@ -1508,7 +1509,7 @@ function coachHands() {
       1,
     );
     const [levelWeight, gapWeight, centerWeight, fingerWeight] = profile.weights;
-    const poseError = THREE.MathUtils.clamp(
+    const rawPoseError = THREE.MathUtils.clamp(
       levelError * levelWeight +
         gapError * gapWeight +
         centerError * centerWeight +
@@ -1516,6 +1517,7 @@ function coachHands() {
       0,
       1,
     );
+    const poseError = Math.min(0.3, rawPoseError * 0.6);
     // Track the user's hand form continuously, from the first centering cycle.
     const smoothing = poseError > handPoseRoughness ? 0.055 : 0.035;
     handPoseRoughness += (poseError - handPoseRoughness) * smoothing;
@@ -1897,14 +1899,13 @@ function coachHands() {
     );
   } else {
     phase = "center";
-    const progress = Math.round(centeringSmoothness * 100);
     const profile = friendPoseProfiles[activeFriend] || friendPoseProfiles[0];
     setCoach(
       "중심잡기",
       coningDirection === 1
         ? "흙을 올렸어요. 손바닥으로 천천히 눌러 내려보세요"
         : "양손으로 흙을 감싸고 천천히 올렸다가 내려보세요",
-      `${friendNames[activeFriend]} 맞춤 기준 · ${profile.cue} · 중심잡기 ${centeringCycles}회 · 표면 정돈 ${progress}%`,
+      `${friendNames[activeFriend]} 맞춤 기준 · ${profile.cue} · 중심잡기 ${centeringCycles}회`,
     );
   }
 }
