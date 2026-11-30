@@ -170,9 +170,9 @@ const clayMaterial = new THREE.MeshPhysicalMaterial({
   clearcoat: 0.12,
   clearcoatRoughness: 0.58,
   side: THREE.DoubleSide,
-  transparent: false,
+  transparent: true,
   opacity: 1,
-  depthWrite: true,
+  depthWrite: false,
 });
 const clay = new THREE.Mesh(clayGeometry, clayMaterial);
 clay.position.set(-0.9, 0.11, 0);
@@ -326,6 +326,8 @@ function updateClay() {
   );
   liftAmount = THREE.MathUtils.clamp(liftAmount, 0, 1);
   const attr = clayGeometry.attributes.position;
+  // The next-stage cylinder is slightly translucent so its wall and depth read clearly.
+  clayMaterial.opacity = challengeModeActive ? 0.76 : 1;
   const t = performance.now() * 0.001;
   const baseY = 0.08;
   // Centering finishes as a smooth, symmetrical, closed mound (no opening).
@@ -346,13 +348,13 @@ function updateClay() {
     : 0;
   const polish = challengeModeActive ? challengeFinish : perfectCentering;
   const pullThinning = challengeModeActive
-    ? THREE.MathUtils.clamp(cylinderPullCount / 6, 0, 1) * 0.04
+    ? THREE.MathUtils.clamp(cylinderPullCount / 6, 0, 1) * 0.025
     : 0;
   const wallThicknessAt = (v) =>
     THREE.MathUtils.clamp(
-      clayRadius * (0.24 - pullThinning) * (1 - 0.2 * v),
-      0.055,
-      0.17,
+      clayRadius * (0.15 - pullThinning) * (1 - 0.12 * v),
+      0.045,
+      0.13,
     );
   const outerRadiusAt = (v) => {
     const handShapedProfile = Math.pow(Math.max(0, 1 - v * v), taper);
