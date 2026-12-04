@@ -8,29 +8,62 @@
   <style>
     :root{font-family:Inter,-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Noto Sans KR",sans-serif;color:#2b2b26;background:#f4f1eb;font-synthesis:none;text-rendering:optimizeLegibility}
     *{box-sizing:border-box}body{margin:0;min-height:100vh;background:radial-gradient(ellipse at 50% 0%,#fffdf9 0,#f4f1eb 58%)}a{color:inherit;text-decoration:none}
-    .page{min-height:100vh;display:grid;place-items:center;padding:64px 22px}.archive{width:min(620px,100%)}.eyebrow{margin:0 0 16px;color:#9b704b;font-size:10px;letter-spacing:.2em;font-weight:850;text-align:center}.title{margin:0;text-align:center;font-size:clamp(31px,6vw,48px);letter-spacing:-.065em;line-height:1.12;font-weight:820}.intro{margin:13px auto 36px;text-align:center;color:#8b867c;font-size:12px;line-height:1.7}.list{border-top:1px solid #ded8ce}.project{display:grid;grid-template-columns:42px 1fr 22px;align-items:center;gap:12px;min-height:66px;padding:10px 12px;border-bottom:1px solid #ded8ce;transition:background .16s,transform .16s}.project:hover{background:#ebe6dd;transform:translateX(3px)}.number{color:#a99f92;font-size:10px;letter-spacing:.08em;font-weight:750}.name{font-size:14px;font-weight:720;letter-spacing:-.02em}.desc{display:block;margin-top:4px;color:#999287;font-size:10px;font-weight:450;letter-spacing:0}.arrow{justify-self:end;color:#a27855;font-size:15px}.waterwheel{padding-bottom:0}.waterwheel-main{display:grid;grid-template-columns:42px 1fr 22px;align-items:center;gap:12px;min-height:62px;padding:10px 12px;transition:background .16s,transform .16s}.waterwheel-main:hover{background:#ebe6dd;transform:translateX(3px)}.waterwheel-links{display:flex;gap:8px;padding:0 12px 12px 66px}.waterwheel-links a{display:inline-flex;align-items:center;gap:7px;padding:8px 10px;border:1px solid #ddd5c9;border-radius:999px;background:#fbfaf7;color:#6b655c;font-size:10px;font-weight:700}.waterwheel-links a:hover{border-color:#a9805d;color:#62472f}.waterwheel-links .doc{background:#293e35;border-color:#293e35;color:#fff}.footer{margin-top:24px;text-align:center;color:#aaa397;font-size:9px;letter-spacing:.08em}
+    .page{min-height:100vh;display:grid;place-items:center;padding:64px 22px}.archive{width:min(620px,100%)}.eyebrow{margin:0 0 16px;color:#9b704b;font-size:10px;letter-spacing:.2em;font-weight:850;text-align:center}.title{margin:0;text-align:center;font-size:clamp(31px,6vw,48px);letter-spacing:-.065em;line-height:1.12;font-weight:820}.intro{margin:13px auto 36px;text-align:center;color:#8b867c;font-size:12px;line-height:1.7;white-space:pre-line}.list{border-top:1px solid #ded8ce}.project{display:grid;grid-template-columns:42px 1fr 22px;align-items:center;gap:12px;min-height:66px;padding:10px 12px;border-bottom:1px solid #ded8ce;transition:background .16s,transform .16s}.project:hover{background:#ebe6dd;transform:translateX(3px)}.number{color:#a99f92;font-size:10px;letter-spacing:.08em;font-weight:750}.name{font-size:14px;font-weight:720;letter-spacing:-.02em}.desc{display:block;margin-top:4px;color:#999287;font-size:10px;font-weight:450;letter-spacing:0}.arrow{justify-self:end;color:#a27855;font-size:15px}.waterwheel{padding-bottom:0}.waterwheel-main{display:grid;grid-template-columns:42px 1fr 22px;align-items:center;gap:12px;min-height:62px;padding:10px 12px;transition:background .16s,transform .16s}.waterwheel-main:hover{background:#ebe6dd;transform:translateX(3px)}.waterwheel-links{display:flex;gap:8px;padding:0 12px 12px 66px}.waterwheel-links a{display:inline-flex;align-items:center;gap:7px;padding:8px 10px;border:1px solid #ddd5c9;border-radius:999px;background:#fbfaf7;color:#6b655c;font-size:10px;font-weight:700}.waterwheel-links a:hover{border-color:#a9805d;color:#62472f}.waterwheel-links .doc{background:#293e35;border-color:#293e35;color:#fff}.footer{margin-top:24px;text-align:center;color:#aaa397;font-size:9px;letter-spacing:.08em}.edit-home{display:block;margin:15px auto 0;border:0;background:transparent;color:#9a7555;font-size:10px;font-weight:700;cursor:pointer}.edit-home:hover{text-decoration:underline}dialog{width:min(580px,calc(100vw - 26px));max-height:86vh;overflow:auto;border:1px solid #ded8ce;border-radius:18px;padding:0;background:#fbfaf7;color:#2b2b26;box-shadow:0 24px 80px #24231f40}dialog::backdrop{background:#26272299;backdrop-filter:blur(3px)}.form-head{display:flex;justify-content:space-between;align-items:center;padding:18px 20px;border-bottom:1px solid #e7e2d9}.form-head h2{margin:0;font-size:16px}.close-form{border:0;background:transparent;color:#777;font-size:22px;cursor:pointer}.home-form{padding:18px 20px 20px}.home-form label{display:block;margin:0 0 6px;color:#716b61;font-size:10px;font-weight:800}.home-form input,.home-form textarea{width:100%;margin-bottom:14px;border:1px solid #ddd6ca;border-radius:9px;background:white;padding:10px 11px;color:#302f29;font:inherit;font-size:12px}.home-form textarea{min-height:70px;resize:vertical;line-height:1.6}.home-form input:focus,.home-form textarea:focus{outline:2px solid #a9805d55;border-color:#a9805d}.form-project{display:grid;grid-template-columns:1fr 1.5fr;gap:10px;padding:12px 0 2px;border-top:1px solid #e9e4dc}.form-project h3{grid-column:1/-1;margin:0;color:#9b704b;font-size:10px;letter-spacing:.08em}.form-note{margin:0 0 15px;color:#918a7e;font-size:10px;line-height:1.6}.form-actions{display:flex;justify-content:flex-end;gap:8px}.form-actions button{border:1px solid #ddd6ca;border-radius:999px;padding:9px 14px;background:transparent;color:#6d685f;font-size:11px;font-weight:700;cursor:pointer}.form-actions .save{background:#293e35;color:#fff;border-color:#293e35}
     @media(max-width:480px){.page{padding:38px 18px}.intro{margin-bottom:26px}.project{min-height:62px}.name{font-size:13px}.waterwheel-links{padding-left:54px}}
   </style>
 </head>
 <body>
   <main class="page">
     <section class="archive" aria-labelledby="archive-title">
-      <p class="eyebrow">DOHEE · INTERACTIVE ARCHIVE</p>
-      <h1 class="title" id="archive-title">작업 아카이브</h1>
-      <p class="intro">수업과 실험을 통해 만든 인터랙티브 작업을 모았습니다.<br>프로젝트를 선택해 열어보세요.</p>
+      <p class="eyebrow" data-home-key="eyebrow">DOHEE · INTERACTIVE ARCHIVE</p>
+      <h1 class="title" id="archive-title" data-home-key="title">작업 아카이브</h1>
+      <p class="intro" data-home-key="intro">수업과 실험을 통해 만든 인터랙티브 작업을 모았습니다.
+프로젝트를 선택해 열어보세요.</p>
       <nav class="list" aria-label="프로젝트 목록">
-        <a class="project" href="Homework1/index.html"><span class="number">01</span><span class="name">Homework 1<span class="desc">첫 번째 인터랙션 과제</span></span><span class="arrow">↗</span></a>
-        <a class="project" href="Homework2/index.html"><span class="number">02</span><span class="name">Homework 2<span class="desc">인터랙티브 스케치</span></span><span class="arrow">↗</span></a>
-        <a class="project" href="Homework2-2/index.html"><span class="number">03</span><span class="name">Homework 2-2<span class="desc">물고기와 물결 실험</span></span><span class="arrow">↗</span></a>
-        <a class="project" href="Homework3/index.html"><span class="number">04</span><span class="name">Homework 3<span class="desc">세 번째 인터랙션 과제</span></span><span class="arrow">↗</span></a>
-        <a class="project" href="중간과제/index.html"><span class="number">05</span><span class="name">중간 과제<span class="desc">인터랙티브 프로젝트</span></span><span class="arrow">↗</span></a>
+        <a class="project" href="Homework1/index.html"><span class="number">01</span><span class="name"><span data-home-key="p1-name">Homework 1</span><span class="desc" data-home-key="p1-desc">첫 번째 인터랙션 과제</span></span><span class="arrow">↗</span></a>
+        <a class="project" href="Homework2/index.html"><span class="number">02</span><span class="name"><span data-home-key="p2-name">Homework 2</span><span class="desc" data-home-key="p2-desc">인터랙티브 스케치</span></span><span class="arrow">↗</span></a>
+        <a class="project" href="Homework2-2/index.html"><span class="number">03</span><span class="name"><span data-home-key="p22-name">Homework 2-2</span><span class="desc" data-home-key="p22-desc">물고기와 물결 실험</span></span><span class="arrow">↗</span></a>
+        <a class="project" href="Homework3/index.html"><span class="number">04</span><span class="name"><span data-home-key="p3-name">Homework 3</span><span class="desc" data-home-key="p3-desc">세 번째 인터랙션 과제</span></span><span class="arrow">↗</span></a>
+        <a class="project" href="중간과제/index.html"><span class="number">05</span><span class="name"><span data-home-key="mid-name">중간 과제</span><span class="desc" data-home-key="mid-desc">인터랙티브 프로젝트</span></span><span class="arrow">↗</span></a>
         <div class="waterwheel">
-          <a class="waterwheel-main" href="17물레 복사본/index.html"><span class="number">06</span><span class="name">물레연습<span class="desc">손의 움직임으로 흙을 빚는 웹앱</span></span><span class="arrow">↗</span></a>
-          <div class="waterwheel-links"><a href="17물레 복사본/index.html">웹앱 실행 <span>↗</span></a><a class="doc" href="documentation.html">Documentation <span>→</span></a></div>
+          <a class="waterwheel-main" href="17물레 복사본/index.html"><span class="number">06</span><span class="name"><span data-home-key="wheel-name">물레연습</span><span class="desc" data-home-key="wheel-desc">손의 움직임으로 흙을 빚는 웹앱</span></span><span class="arrow">↗</span></a>
+          <div class="waterwheel-links"><a href="17물레 복사본/index.html"><span data-home-key="app-link">웹앱 실행</span> <span>↗</span></a><a class="doc" href="documentation.html"><span data-home-key="doc-link">Documentation</span> <span>→</span></a></div>
         </div>
       </nav>
-      <footer class="footer">A COLLECTION OF CLASS PROJECTS</footer>
+      <footer class="footer" data-home-key="footer">A COLLECTION OF CLASS PROJECTS</footer><button class="edit-home" id="editHome" type="button">첫 화면 텍스트 수정</button>
     </section>
   </main>
+
+  <dialog id="homeEditor" aria-labelledby="homeEditorTitle">
+    <div class="form-head"><h2 id="homeEditorTitle">첫 화면 텍스트 편집</h2><button class="close-form" id="closeHomeEditor" type="button" aria-label="닫기">×</button></div>
+    <form class="home-form" id="homeForm">
+      <label for="field-eyebrow">상단 작은 문구</label><input id="field-eyebrow" data-edit-key="eyebrow" />
+      <label for="field-title">페이지 제목</label><input id="field-title" data-edit-key="title" />
+      <label for="field-intro">소개 문구</label><textarea id="field-intro" data-edit-key="intro"></textarea>
+      <div class="form-project"><h3>HOMEWORK 1</h3><input aria-label="Homework 1 이름" data-edit-key="p1-name" /><input aria-label="Homework 1 설명" data-edit-key="p1-desc" /></div>
+      <div class="form-project"><h3>HOMEWORK 2</h3><input aria-label="Homework 2 이름" data-edit-key="p2-name" /><input aria-label="Homework 2 설명" data-edit-key="p2-desc" /></div>
+      <div class="form-project"><h3>HOMEWORK 2-2</h3><input aria-label="Homework 2-2 이름" data-edit-key="p22-name" /><input aria-label="Homework 2-2 설명" data-edit-key="p22-desc" /></div>
+      <div class="form-project"><h3>HOMEWORK 3</h3><input aria-label="Homework 3 이름" data-edit-key="p3-name" /><input aria-label="Homework 3 설명" data-edit-key="p3-desc" /></div>
+      <div class="form-project"><h3>중간 과제</h3><input aria-label="중간 과제 이름" data-edit-key="mid-name" /><input aria-label="중간 과제 설명" data-edit-key="mid-desc" /></div>
+      <div class="form-project"><h3>물레연습</h3><input aria-label="물레연습 이름" data-edit-key="wheel-name" /><input aria-label="물레연습 설명" data-edit-key="wheel-desc" /></div>
+      <div class="form-project"><h3>바로가기 문구</h3><input aria-label="웹앱 실행 버튼 문구" data-edit-key="app-link" /><input aria-label="Documentation 버튼 문구" data-edit-key="doc-link" /></div>
+      <p class="form-note">저장한 문구는 현재 브라우저에만 보관됩니다. 공개 사이트 문구를 모두에게 바꾸려면 사이트에 반영해 다시 배포해야 합니다.</p>
+      <div class="form-actions"><button id="cancelHomeEditor" type="button">취소</button><button class="save" type="submit">저장</button></div>
+    </form>
+  </dialog>
+  <script>
+    const homeStorageKey='archive-home-copy-v1';
+    const homeFields=[...document.querySelectorAll('[data-home-key]')];
+    const homeEditor=document.querySelector('#homeEditor');
+    const homeForm=document.querySelector('#homeForm');
+    function applyHomeCopy(values){for(const element of homeFields){const key=element.dataset.homeKey;if(values[key]!==undefined)element.textContent=values[key]}}
+    function currentHomeCopy(){return Object.fromEntries(homeFields.map(element=>[element.dataset.homeKey,element.textContent]))}
+    function loadHomeCopy(){try{const saved=JSON.parse(localStorage.getItem(homeStorageKey)||'{}');applyHomeCopy(saved)}catch(error){console.warn('첫 화면 문구를 불러오지 못했어요.',error)}}
+    document.querySelector('#editHome').addEventListener('click',()=>{const values=currentHomeCopy();for(const field of homeForm.querySelectorAll('[data-edit-key]'))field.value=values[field.dataset.editKey]||'';homeEditor.showModal()});
+    document.querySelector('#closeHomeEditor').addEventListener('click',()=>homeEditor.close());
+    document.querySelector('#cancelHomeEditor').addEventListener('click',()=>homeEditor.close());
+    homeForm.addEventListener('submit',event=>{event.preventDefault();const values=Object.fromEntries([...homeForm.querySelectorAll('[data-edit-key]')].map(field=>[field.dataset.editKey,field.value.trim()]));applyHomeCopy(values);localStorage.setItem(homeStorageKey,JSON.stringify(values));homeEditor.close()});
+    loadHomeCopy();
+  </script>
 </body>
 </html>
