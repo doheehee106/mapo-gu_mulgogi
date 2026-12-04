@@ -46,15 +46,118 @@ const friendPasscodeJamo = [
 ];
 let pendingProfileIndex = null;
 let passwordPromptFromWelcome = true;
-// 손 간격은 각자의 손바닥 폭으로 정규화하고, 친구별 편한 기준을 적용해요.
-const friendPoseProfiles = [
-  // 도희는 손 간격·굽힘·높이·중앙 정렬 허용범위를 넓혀 자연스러운 손 차이를 받아들여요.
-  { gapPalmWidths: 2.18, gapTolerancePalmWidths: 0.95, curl: 0.42, curlTolerance: 0.70, levelTolerance: 0.072, centerTolerance: 0.38, weights: [0.30, 0.24, 0.18, 0.28], cue: "손가락을 부드럽게 구부려 흙을 감싸요." },
-  { gapPalmWidths: 2.30, gapTolerancePalmWidths: 1.05, curl: 0.39, curlTolerance: 0.72, levelTolerance: 0.080, centerTolerance: 0.40, weights: [0.29, 0.27, 0.16, 0.28], cue: "손 사이를 조금 넓혀 바깥을 받쳐요." },
-  { gapPalmWidths: 2.08, gapTolerancePalmWidths: 0.96, curl: 0.46, curlTolerance: 0.74, levelTolerance: 0.072, centerTolerance: 0.38, weights: [0.32, 0.22, 0.18, 0.28], cue: "손가락 힘을 살짝 풀고 흙을 받아요." },
-  { gapPalmWidths: 2.36, gapTolerancePalmWidths: 1.10, curl: 0.40, curlTolerance: 0.70, levelTolerance: 0.082, centerTolerance: 0.41, weights: [0.27, 0.25, 0.18, 0.30], cue: "양손 높이를 비슷하게 유지해요." },
-  { gapPalmWidths: 2.12, gapTolerancePalmWidths: 0.98, curl: 0.44, curlTolerance: 0.72, levelTolerance: 0.075, centerTolerance: 0.37, weights: [0.31, 0.23, 0.16, 0.30], cue: "손을 살짝 좁혀 중심을 감싸요." },
+// 15개의 좌표 샘플(손 간격, 높이 차, 중앙 위치, 손가락 굽힘)을 친구별 평균 기준으로 사용해요.
+const friendPoseProfileDefaults = [{"gapPalmWidths":2.18,"gapTolerancePalmWidths":0.95,"curl":0.42,"curlTolerance":0.7,"levelTolerance":0.072,"centerTolerance":0.38,"weights":[0.3,0.24,0.18,0.28],"cue":"손가락을 부드럽게 구부려 흙을 감싸요."},{"gapPalmWidths":2.3,"gapTolerancePalmWidths":1.05,"curl":0.39,"curlTolerance":0.72,"levelTolerance":0.08,"centerTolerance":0.4,"weights":[0.29,0.27,0.16,0.28],"cue":"손 사이를 조금 넓혀 바깥을 받쳐요."},{"gapPalmWidths":2.08,"gapTolerancePalmWidths":0.96,"curl":0.46,"curlTolerance":0.74,"levelTolerance":0.072,"centerTolerance":0.38,"weights":[0.32,0.22,0.18,0.28],"cue":"손가락 힘을 살짝 풀고 흙을 받아요."},{"gapPalmWidths":2.36,"gapTolerancePalmWidths":1.1,"curl":0.4,"curlTolerance":0.7,"levelTolerance":0.082,"centerTolerance":0.41,"weights":[0.27,0.25,0.18,0.3],"cue":"양손 높이를 비슷하게 유지해요."},{"gapPalmWidths":2.12,"gapTolerancePalmWidths":0.98,"curl":0.44,"curlTolerance":0.72,"levelTolerance":0.075,"centerTolerance":0.37,"weights":[0.31,0.23,0.16,0.3],"cue":"손을 살짝 좁혀 중심을 감싸요."}];
+const friendPoseTrainingSamples = [
+  [ // 도희
+    [2.6483, 0.0320, 0.4475, 0.1407],
+    [1.6587, 0.2290, 0.4124, 0.0636],
+    [5.4672, 0.0275, 0.4596, 0.1231],
+    [3.2136, 0.0042, 0.4673, 0.1010],
+    [3.3980, 0.0085, 0.4754, 0.0926],
+    [4.0617, 0.0017, 0.4780, 0.0570],
+    [2.9449, 0.0442, 0.4626, 0.1397],
+    [3.3798, 0.0184, 0.4912, 0.2689],
+    [2.2027, 0.0889, 0.4689, 0.0458],
+    [4.0096, 0.1384, 0.5019, 0.3119],
+    [4.4189, 0.0280, 0.4940, 0.0216],
+    [4.4220, 0.0320, 0.4880, 0.0764],
+    [3.1197, 0.0755, 0.4856, 0.1026],
+    [4.5107, 0.1333, 0.4812, 0.2891],
+    [5.7795, 0.0678, 0.5300, 0.1055],
+  ],
+  [ // 지나
+    [5.4399, 0.1419, 0.5694, 0.1905],
+    [5.2475, 0.1867, 0.5726, 0.4517],
+    [3.1195, 0.1097, 0.5224, 0.2688],
+    [1.2661, 0.1148, 0.5107, 0.1512],
+    [4.7545, 0.0828, 0.5266, 0.5145],
+    [5.4401, 0.0531, 0.5260, 0.3803],
+    [1.1751, 0.1479, 0.4809, 0.4309],
+    [2.1106, 0.1341, 0.4744, 0.3254],
+    [1.3542, 0.1715, 0.4850, 0.2842],
+    [1.2841, 0.1833, 0.4737, 0.1509],
+    [9.6830, 0.2118, 0.6296, 0.5556],
+    [1.7761, 0.0283, 0.4277, 0.8489],
+    [1.8815, 0.1373, 0.4135, 0.6987],
+    [9.0516, 0.2121, 0.6257, 0.2772],
+    [2.5778, 0.0110, 0.5959, 0.1331],
+  ],
+  [ // 세원
+    [2.4748, 0.2220, 0.3291, 0.4860],
+    [2.6711, 0.0332, 0.3407, 0.7657],
+    [1.6482, 0.0195, 0.3488, 0.8048],
+    [2.1279, 0.0472, 0.3360, 0.2323],
+    [1.0836, 0.1222, 0.6417, 0.4507],
+    [3.6862, 0.0187, 0.6064, 0.1137],
+    [2.8578, 0.0725, 0.6153, 0.3081],
+    [2.1287, 0.0671, 0.6100, 0.1980],
+    [3.4360, 0.0912, 0.5964, 0.4292],
+    [2.6911, 0.3174, 0.4428, 0.3108],
+    [2.5008, 0.3236, 0.4500, 0.3697],
+    [3.9135, 0.3396, 0.4561, 0.5623],
+    [2.9579, 0.3577, 0.4532, 0.1615],
+    [1.2204, 0.2830, 0.4344, 0.3003],
+    [6.8307, 0.0706, 0.5118, 0.5215],
+  ],
+  [ // 가연
+    [3.8117, 0.1483, 0.3470, 0.7980],
+    [2.8711, 0.1480, 0.5515, 0.1100],
+    [2.6483, 0.0320, 0.4475, 0.1407],
+    [3.1370, 0.0033, 0.4646, 0.1101],
+    [5.3111, 0.1175, 0.6072, 0.8710],
+    [2.0103, 0.2619, 0.4253, 0.3988],
+    [2.0977, 0.0179, 0.4817, 0.0576],
+    [5.7795, 0.0678, 0.5300, 0.1055],
+    [5.4399, 0.1419, 0.5694, 0.1905],
+    [5.2337, 0.1060, 0.5297, 0.2880],
+    [7.6236, 0.0640, 0.5276, 0.1180],
+    [2.1106, 0.1341, 0.4744, 0.3254],
+    [7.0772, 0.2373, 0.6217, 0.3627],
+    [1.2373, 0.1376, 0.4183, 0.6917],
+    [2.5778, 0.0110, 0.5959, 0.1331],
+  ],
+  [ // 윤진
+    [8.2816, 0.3253, 0.8020, 0.6518],
+    [6.4064, 0.0110, 0.4987, 0.2601],
+    [5.0775, 0.0598, 0.5330, 0.2695],
+    [9.2896, 0.0462, 0.5268, 0.0789],
+    [5.1547, 0.0287, 0.4833, 0.0732],
+    [4.4851, 0.0262, 0.5011, 0.1624],
+    [2.6483, 0.0320, 0.4475, 0.1407],
+    [5.8949, 0.0048, 0.4742, 0.0765],
+    [3.4382, 0.0856, 0.5109, 0.4555],
+    [5.7795, 0.0678, 0.5300, 0.1055],
+    [5.4399, 0.1419, 0.5694, 0.1905],
+    [2.5260, 0.0988, 0.5204, 0.2603],
+    [2.1106, 0.1341, 0.4744, 0.3254],
+    [9.5354, 0.2480, 0.6447, 0.6753],
+    [2.5778, 0.0110, 0.5959, 0.1331],
+  ],
 ];
+const friendPoseProfiles = friendPoseTrainingSamples.map((samples, index) => {
+  const mean = (column) => samples.reduce((sum, sample) => sum + sample[column], 0) / samples.length;
+  const spread = (column, average) => Math.sqrt(
+    samples.reduce((sum, sample) => sum + (sample[column] - average) ** 2, 0) / samples.length,
+  );
+  const gapPalmWidths = mean(0);
+  const levelDifference = mean(1);
+  const centerX = mean(2);
+  const curl = mean(3);
+  const base = friendPoseProfileDefaults[index];
+  return {
+    ...base,
+    sampleCount: samples.length,
+    gapPalmWidths,
+    levelDifference,
+    centerX,
+    curl,
+    gapTolerancePalmWidths: THREE.MathUtils.clamp(spread(0, gapPalmWidths) * 1.5, 0.65, 1.35),
+    levelTolerance: THREE.MathUtils.clamp(spread(1, levelDifference) * 1.5, 0.06, 0.16),
+    centerTolerance: THREE.MathUtils.clamp(spread(2, centerX) * 1.8, 0.18, 0.40),
+    curlTolerance: THREE.MathUtils.clamp(spread(3, curl) * 1.8, 0.35, 0.72),
+  };
+});
 // 도희 탭의 속도를 기준으로, 뒤의 친구 탭은 한 단계씩 빨라져요.
 const friendWheelSpeeds = [0.035, 0.04, 0.045, 0.05, 0.055];
 let activeFriend = 0;
@@ -1485,8 +1588,9 @@ function coachHands() {
     const gapInPalmWidths = averagePalmWidth > 0
       ? (pairGap * video.videoWidth) / averagePalmWidth
       : profile.gapPalmWidths;
+    const levelDifference = Math.abs(centers[1].y - centers[0].y);
     const levelError = THREE.MathUtils.clamp(
-      (Math.abs(centers[1].y - centers[0].y) - profile.levelTolerance) / 0.2,
+      Math.abs(levelDifference - profile.levelDifference) / profile.levelTolerance,
       0,
       1,
     );
@@ -1498,7 +1602,7 @@ function coachHands() {
     );
     const midpoint = (centers[0].x + centers[1].x) / 2;
     const centerError = THREE.MathUtils.clamp(
-      Math.abs(midpoint - 0.5) / profile.centerTolerance,
+      Math.abs(midpoint - profile.centerX) / profile.centerTolerance,
       0,
       1,
     );
