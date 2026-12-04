@@ -616,6 +616,139 @@
           font-size: 12px;
         }
       }
+
+      /* Warm archive palette: keep the existing layout and camera geometry intact. */
+      :root { color-scheme: light; }
+      body { background: #f4f1eb; color: #2b2b26; }
+      #stage {
+        --accent: #a4744e;
+        --archive-green: #293e35;
+        background: radial-gradient(
+          ellipse at 50% 66%,
+          color-mix(in srgb, var(--accent) 17%, #f4f1eb) 0,
+          #eee9e0 48%,
+          #f4f1eb 100%
+        );
+      }
+      .topbar { background: linear-gradient(#fbfaf7ed, #fbfaf700); }
+      h1 { color: #293e35; }
+      #status { color: #756e64; }
+      .panel {
+        border-color: #ded8ce;
+        background: #fbfaf7e8;
+        box-shadow: 0 12px 30px #42332218;
+      }
+      #step, #mouth-status { color: var(--accent); }
+      #message { color: #30332d; }
+      #detail { color: #716b61; }
+      #cut-hint {
+        color: #293e35;
+        background: #fbfaf7e8;
+        border: 1px solid #ded8ce;
+        text-shadow: none;
+        box-shadow: 0 4px 15px #42332218;
+      }
+      .gallery {
+        background: linear-gradient(160deg, #eee8de 0%, #fbfaf7f7 45%, #f4f1eb 100%);
+        border-left-color: #ded8ce;
+        box-shadow: -12px 0 32px #4233220c;
+      }
+      .gallery h2 { color: #8e6241; }
+      .gallery-hint { color: #716b61; }
+      .activity-feed, .challenge-card {
+        border-color: #e2dbd1;
+        background: #ffffffa6;
+        backdrop-filter: blur(10px);
+      }
+      .activity-feed-heading { color: #45443d; }
+      .live-tag { color: #81796e; }
+      #score-feed-list { scrollbar-color: #c9bca9 transparent; }
+      .score-feed-entry { color: #4d4a43; }
+      .score-feed-entry strong { color: #293e35; }
+      .score-feed-stage { color: #805938; border-color: #cdb9a2; }
+      .score-feed-stage.cylinder { color: #496d63; border-color: #a9c0b6; }
+      .score-feed-entry time, .score-feed-empty, .empty-records { color: #8b857b; }
+      .record-card { border-color: #ded8ce; background: #eee9e0; }
+      .record-card img {
+        background: radial-gradient(circle, #f5f0e8, #e5ddd1 72%);
+      }
+      .record-delete { border-color: #ffffffcc; background: #293e35df; }
+      .record-delete:hover { background: #a04e46; }
+      .stage-mode-tab {
+        color: #68645c;
+        border-color: #ded8ce;
+        background: #ffffffa8;
+      }
+      .stage-mode-tab.active {
+        color: #fff;
+        border-color: #293e35;
+        background: #293e35;
+      }
+      .challenge-kicker, .challenge-score-line { color: #827b71; }
+      .challenge-card h3 { color: #293e35; }
+      #challenge-score { color: #8e6241; }
+      #challenge-feedback { color: #5f5c54; }
+      .friend-tab {
+        color: #4b4b43;
+        background: #fbfaf7e8;
+        border-color: #ded8ce;
+        box-shadow: 0 4px 14px #42332210;
+      }
+      .friend-tab.active {
+        color: #fff;
+        background: #293e35;
+        border-color: #293e35;
+      }
+      button { color: #fff; background: #293e35; }
+      button:hover { background: #3c5549; }
+      button.secondary {
+        color: #514d45;
+        background: #fbfaf7e8;
+        border-color: #ded8ce;
+      }
+      button.secondary:hover { background: #eee8de; }
+      #error {
+        border: 1px solid #ded8ce;
+        background: #fbfaf7f5;
+        color: #34352f;
+        box-shadow: 0 18px 48px #42332225;
+      }
+      .welcome-screen {
+        background:
+          radial-gradient(ellipse at 50% 64%, #dbc9b577 0, transparent 47%),
+          linear-gradient(180deg, #f7f4ee 0%, #f1ede5 55%, #e9e2d7 100%);
+      }
+      .welcome-kicker { color: #8e6241; }
+      .welcome-title { color: #293e35; text-shadow: none; }
+      .welcome-copy { color: #716b61; }
+      .welcome-start {
+        color: #fff;
+        background: #293e35;
+        box-shadow: 0 9px 22px #293e3525;
+      }
+      .welcome-start:hover { background: #3c5549; }
+      .profile-title { color: #293e35; }
+      .profile-subtitle, .profile-card { color: #827b71; }
+      .profile-avatar {
+        background: linear-gradient(145deg, var(--profile-color), color-mix(in srgb, var(--profile-color) 38%, #fbfaf7));
+        box-shadow: 0 12px 26px #42332220;
+      }
+      .profile-card:hover, .profile-card:focus-visible { color: #293e35; }
+      .profile-card:hover .profile-avatar, .profile-card:focus-visible .profile-avatar { border-color: #293e35; }
+      .profile-back {
+        color: #5d584f;
+        border-color: #d7cfc3;
+        background: #ffffffa6;
+      }
+      .profile-back:hover { background: #fffdf9; }
+      .password-input {
+        color: #302f29;
+        border-color: #d7cfc3;
+        background: #fffdf9;
+      }
+      .password-input:focus { outline-color: #a4744e; }
+      .password-error { color: #a84e45; }
+      .password-submit { color: #fff; background: #293e35; }
     </style>
   </head>
   <body>
