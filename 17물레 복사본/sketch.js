@@ -253,7 +253,7 @@ scene.add(rimLight);
 const wheel = new THREE.Mesh(
   new THREE.CylinderGeometry(1.42, 1.42, 0.12, 96),
   new THREE.MeshStandardMaterial({
-    color: 0x77716c,
+    color: friendColors[0],
     metalness: 0.58,
     roughness: 0.32,
   }),
@@ -1042,6 +1042,7 @@ function selectFriend(index) {
   raiseStrokeDistance = 0;
   lowerStrokeDistance = 0;
   stageElement.style.setProperty("--accent", friendColors[index]);
+  wheel.material.color.set(friendColors[index]);
   document.querySelectorAll(".friend-tab").forEach((button) => {
     button.classList.toggle("active", Number(button.dataset.friend) === index);
   });
