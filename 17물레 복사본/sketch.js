@@ -787,6 +787,9 @@ function setCoach(step, message, detail) {
   messageEl.textContent = message;
   const detailParts = detail ? [detail] : [];
   detailParts.push(`표면 정돈 ${Math.round(centeringSmoothness * 100)}%`);
+  if (!challengeModeActive && clayHasDropped) {
+    detailParts.push(`중심잡기 점수 ${getPracticeScore()}점`);
+  }
   if (lastDetectionTime > 0) {
     detailParts.push(`손 모양 오차 ${Math.round(Math.min(handPoseRoughness, 0.3) * 100)}%`);
   }
