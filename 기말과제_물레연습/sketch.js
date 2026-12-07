@@ -35,7 +35,6 @@ const challengeFeedbackEl = document.querySelector("#challenge-feedback");
 
 const friendColors = ["#e8b88a", "#8fd9bd", "#b8a6ed", "#83c8e8", "#f0a4bd"];
 const friendNames = ["도희", "지나", "세원", "가연", "윤진"];
-// This static-app passcode gate accepts composed syllables and keyboard jamo.
 const friendPasscodes = ["개", "바아악", "민세원", "뭉니바머3세", "한방이"];
 const friendPasscodeJamo = [
   "ㄱㅐ",
@@ -46,100 +45,160 @@ const friendPasscodeJamo = [
 ];
 let pendingProfileIndex = null;
 let passwordPromptFromWelcome = true;
-// 15개의 좌표 샘플(손 간격, 높이 차, 중앙 위치, 손가락 굽힘)을 친구별 평균 기준으로 사용해요.
-const friendPoseProfileDefaults = [{"gapPalmWidths":2.18,"gapTolerancePalmWidths":0.95,"curl":0.42,"curlTolerance":0.7,"levelTolerance":0.072,"centerTolerance":0.38,"weights":[0.3,0.24,0.18,0.28],"cue":"손가락을 부드럽게 구부려 흙을 감싸요."},{"gapPalmWidths":2.3,"gapTolerancePalmWidths":1.05,"curl":0.39,"curlTolerance":0.72,"levelTolerance":0.08,"centerTolerance":0.4,"weights":[0.29,0.27,0.16,0.28],"cue":"손 사이를 조금 넓혀 바깥을 받쳐요."},{"gapPalmWidths":2.08,"gapTolerancePalmWidths":0.96,"curl":0.46,"curlTolerance":0.74,"levelTolerance":0.072,"centerTolerance":0.38,"weights":[0.32,0.22,0.18,0.28],"cue":"손가락 힘을 살짝 풀고 흙을 받아요."},{"gapPalmWidths":2.36,"gapTolerancePalmWidths":1.1,"curl":0.4,"curlTolerance":0.7,"levelTolerance":0.082,"centerTolerance":0.41,"weights":[0.27,0.25,0.18,0.3],"cue":"양손 높이를 비슷하게 유지해요."},{"gapPalmWidths":2.12,"gapTolerancePalmWidths":0.98,"curl":0.44,"curlTolerance":0.72,"levelTolerance":0.075,"centerTolerance":0.37,"weights":[0.31,0.23,0.16,0.3],"cue":"손을 살짝 좁혀 중심을 감싸요."}];
+const friendPoseProfileDefaults = [
+  {
+    gapPalmWidths: 2.18,
+    gapTolerancePalmWidths: 0.95,
+    curl: 0.42,
+    curlTolerance: 0.7,
+    levelTolerance: 0.072,
+    centerTolerance: 0.38,
+    weights: [0.3, 0.24, 0.18, 0.28],
+    cue: "손가락을 부드럽게 구부려 흙을 감싸요.",
+  },
+  {
+    gapPalmWidths: 2.3,
+    gapTolerancePalmWidths: 1.05,
+    curl: 0.39,
+    curlTolerance: 0.72,
+    levelTolerance: 0.08,
+    centerTolerance: 0.4,
+    weights: [0.29, 0.27, 0.16, 0.28],
+    cue: "손 사이를 조금 넓혀 바깥을 받쳐요.",
+  },
+  {
+    gapPalmWidths: 2.08,
+    gapTolerancePalmWidths: 0.96,
+    curl: 0.46,
+    curlTolerance: 0.74,
+    levelTolerance: 0.072,
+    centerTolerance: 0.38,
+    weights: [0.32, 0.22, 0.18, 0.28],
+    cue: "손가락 힘을 살짝 풀고 흙을 받아요.",
+  },
+  {
+    gapPalmWidths: 2.36,
+    gapTolerancePalmWidths: 1.1,
+    curl: 0.4,
+    curlTolerance: 0.7,
+    levelTolerance: 0.082,
+    centerTolerance: 0.41,
+    weights: [0.27, 0.25, 0.18, 0.3],
+    cue: "양손 높이를 비슷하게 유지해요.",
+  },
+  {
+    gapPalmWidths: 2.12,
+    gapTolerancePalmWidths: 0.98,
+    curl: 0.44,
+    curlTolerance: 0.72,
+    levelTolerance: 0.075,
+    centerTolerance: 0.37,
+    weights: [0.31, 0.23, 0.16, 0.3],
+    cue: "손을 살짝 좁혀 중심을 감싸요.",
+  },
+];
 const friendPoseTrainingSamples = [
-  [ // 도희
-    [2.6483, 0.0320, 0.4475, 0.1407],
-    [1.6587, 0.2290, 0.4124, 0.0636],
+  [
+    // 도희
+    [2.6483, 0.032, 0.4475, 0.1407],
+    [1.6587, 0.229, 0.4124, 0.0636],
     [5.4672, 0.0275, 0.4596, 0.1231],
-    [3.2136, 0.0042, 0.4673, 0.1010],
-    [3.3980, 0.0085, 0.4754, 0.0926],
-    [4.0617, 0.0017, 0.4780, 0.0570],
+    [3.2136, 0.0042, 0.4673, 0.101],
+    [3.398, 0.0085, 0.4754, 0.0926],
+    [4.0617, 0.0017, 0.478, 0.057],
     [2.9449, 0.0442, 0.4626, 0.1397],
     [3.3798, 0.0184, 0.4912, 0.2689],
     [2.2027, 0.0889, 0.4689, 0.0458],
     [4.0096, 0.1384, 0.5019, 0.3119],
-    [4.4189, 0.0280, 0.4940, 0.0216],
-    [4.4220, 0.0320, 0.4880, 0.0764],
+    [4.4189, 0.028, 0.494, 0.0216],
+    [4.422, 0.032, 0.488, 0.0764],
     [3.1197, 0.0755, 0.4856, 0.1026],
     [4.5107, 0.1333, 0.4812, 0.2891],
-    [5.7795, 0.0678, 0.5300, 0.1055],
+    [5.7795, 0.0678, 0.53, 0.1055],
   ],
-  [ // 지나
+  [
+    // 지나
     [5.4399, 0.1419, 0.5694, 0.1905],
     [5.2475, 0.1867, 0.5726, 0.4517],
     [3.1195, 0.1097, 0.5224, 0.2688],
     [1.2661, 0.1148, 0.5107, 0.1512],
     [4.7545, 0.0828, 0.5266, 0.5145],
-    [5.4401, 0.0531, 0.5260, 0.3803],
+    [5.4401, 0.0531, 0.526, 0.3803],
     [1.1751, 0.1479, 0.4809, 0.4309],
     [2.1106, 0.1341, 0.4744, 0.3254],
-    [1.3542, 0.1715, 0.4850, 0.2842],
+    [1.3542, 0.1715, 0.485, 0.2842],
     [1.2841, 0.1833, 0.4737, 0.1509],
-    [9.6830, 0.2118, 0.6296, 0.5556],
+    [9.683, 0.2118, 0.6296, 0.5556],
     [1.7761, 0.0283, 0.4277, 0.8489],
     [1.8815, 0.1373, 0.4135, 0.6987],
     [9.0516, 0.2121, 0.6257, 0.2772],
-    [2.5778, 0.0110, 0.5959, 0.1331],
+    [2.5778, 0.011, 0.5959, 0.1331],
   ],
-  [ // 세원
-    [2.4748, 0.2220, 0.3291, 0.4860],
+  [
+    // 세원
+    [2.4748, 0.222, 0.3291, 0.486],
     [2.6711, 0.0332, 0.3407, 0.7657],
     [1.6482, 0.0195, 0.3488, 0.8048],
-    [2.1279, 0.0472, 0.3360, 0.2323],
+    [2.1279, 0.0472, 0.336, 0.2323],
     [1.0836, 0.1222, 0.6417, 0.4507],
     [3.6862, 0.0187, 0.6064, 0.1137],
     [2.8578, 0.0725, 0.6153, 0.3081],
-    [2.1287, 0.0671, 0.6100, 0.1980],
-    [3.4360, 0.0912, 0.5964, 0.4292],
+    [2.1287, 0.0671, 0.61, 0.198],
+    [3.436, 0.0912, 0.5964, 0.4292],
     [2.6911, 0.3174, 0.4428, 0.3108],
-    [2.5008, 0.3236, 0.4500, 0.3697],
+    [2.5008, 0.3236, 0.45, 0.3697],
     [3.9135, 0.3396, 0.4561, 0.5623],
     [2.9579, 0.3577, 0.4532, 0.1615],
-    [1.2204, 0.2830, 0.4344, 0.3003],
+    [1.2204, 0.283, 0.4344, 0.3003],
     [6.8307, 0.0706, 0.5118, 0.5215],
   ],
-  [ // 가연
-    [3.8117, 0.1483, 0.3470, 0.7980],
-    [2.8711, 0.1480, 0.5515, 0.1100],
-    [2.6483, 0.0320, 0.4475, 0.1407],
-    [3.1370, 0.0033, 0.4646, 0.1101],
-    [5.3111, 0.1175, 0.6072, 0.8710],
+  [
+    // 가연
+    [3.8117, 0.1483, 0.347, 0.798],
+    [2.8711, 0.148, 0.5515, 0.11],
+    [2.6483, 0.032, 0.4475, 0.1407],
+    [3.137, 0.0033, 0.4646, 0.1101],
+    [5.3111, 0.1175, 0.6072, 0.871],
     [2.0103, 0.2619, 0.4253, 0.3988],
     [2.0977, 0.0179, 0.4817, 0.0576],
-    [5.7795, 0.0678, 0.5300, 0.1055],
+    [5.7795, 0.0678, 0.53, 0.1055],
     [5.4399, 0.1419, 0.5694, 0.1905],
-    [5.2337, 0.1060, 0.5297, 0.2880],
-    [7.6236, 0.0640, 0.5276, 0.1180],
+    [5.2337, 0.106, 0.5297, 0.288],
+    [7.6236, 0.064, 0.5276, 0.118],
     [2.1106, 0.1341, 0.4744, 0.3254],
     [7.0772, 0.2373, 0.6217, 0.3627],
     [1.2373, 0.1376, 0.4183, 0.6917],
-    [2.5778, 0.0110, 0.5959, 0.1331],
+    [2.5778, 0.011, 0.5959, 0.1331],
   ],
-  [ // 윤진
-    [8.2816, 0.3253, 0.8020, 0.6518],
-    [6.4064, 0.0110, 0.4987, 0.2601],
-    [5.0775, 0.0598, 0.5330, 0.2695],
+  [
+    // 윤진
+    [8.2816, 0.3253, 0.802, 0.6518],
+    [6.4064, 0.011, 0.4987, 0.2601],
+    [5.0775, 0.0598, 0.533, 0.2695],
     [9.2896, 0.0462, 0.5268, 0.0789],
     [5.1547, 0.0287, 0.4833, 0.0732],
     [4.4851, 0.0262, 0.5011, 0.1624],
-    [2.6483, 0.0320, 0.4475, 0.1407],
+    [2.6483, 0.032, 0.4475, 0.1407],
     [5.8949, 0.0048, 0.4742, 0.0765],
     [3.4382, 0.0856, 0.5109, 0.4555],
-    [5.7795, 0.0678, 0.5300, 0.1055],
+    [5.7795, 0.0678, 0.53, 0.1055],
     [5.4399, 0.1419, 0.5694, 0.1905],
-    [2.5260, 0.0988, 0.5204, 0.2603],
+    [2.526, 0.0988, 0.5204, 0.2603],
     [2.1106, 0.1341, 0.4744, 0.3254],
-    [9.5354, 0.2480, 0.6447, 0.6753],
-    [2.5778, 0.0110, 0.5959, 0.1331],
+    [9.5354, 0.248, 0.6447, 0.6753],
+    [2.5778, 0.011, 0.5959, 0.1331],
   ],
 ];
 const friendPoseProfiles = friendPoseTrainingSamples.map((samples, index) => {
-  const mean = (column) => samples.reduce((sum, sample) => sum + sample[column], 0) / samples.length;
-  const spread = (column, average) => Math.sqrt(
-    samples.reduce((sum, sample) => sum + (sample[column] - average) ** 2, 0) / samples.length,
-  );
+  const mean = (column) =>
+    samples.reduce((sum, sample) => sum + sample[column], 0) / samples.length;
+  const spread = (column, average) =>
+    Math.sqrt(
+      samples.reduce(
+        (sum, sample) => sum + (sample[column] - average) ** 2,
+        0,
+      ) / samples.length,
+    );
   const gapPalmWidths = mean(0);
   const levelDifference = mean(1);
   const centerX = mean(2);
@@ -152,13 +211,21 @@ const friendPoseProfiles = friendPoseTrainingSamples.map((samples, index) => {
     levelDifference,
     centerX,
     curl,
-    gapTolerancePalmWidths: THREE.MathUtils.clamp(spread(0, gapPalmWidths) * 1.5, 0.65, 1.35),
-    levelTolerance: THREE.MathUtils.clamp(spread(1, levelDifference) * 1.5, 0.06, 0.16),
-    centerTolerance: THREE.MathUtils.clamp(spread(2, centerX) * 1.8, 0.18, 0.40),
+    gapTolerancePalmWidths: THREE.MathUtils.clamp(
+      spread(0, gapPalmWidths) * 1.5,
+      0.65,
+      1.35,
+    ),
+    levelTolerance: THREE.MathUtils.clamp(
+      spread(1, levelDifference) * 1.5,
+      0.06,
+      0.16,
+    ),
+    centerTolerance: THREE.MathUtils.clamp(spread(2, centerX) * 1.8, 0.18, 0.4),
     curlTolerance: THREE.MathUtils.clamp(spread(3, curl) * 1.8, 0.35, 0.72),
   };
 });
-// 도희 탭의 속도를 기준으로, 뒤의 친구 탭은 한 단계씩 빨라져요.
+// 친구들이 원하는 속도 설정했고 내 탭 기준으로 점점 빨라짐
 const friendWheelSpeeds = [0.035, 0.04, 0.045, 0.05, 0.055];
 let activeFriend = 0;
 let challengeModeActive = false;
@@ -265,7 +332,6 @@ wheel.material.depthWrite = false;
 scene.add(wheel);
 
 const clayGeometry = new THREE.BufferGeometry();
-// A revolved cross-section with an outer wall, lip, inner wall, and floor.
 const rings = 96;
 const sides = 96;
 const outerRows = 40;
@@ -283,7 +349,7 @@ for (let row = 0; row < rings; row++) {
 clayGeometry.setIndex(indices);
 clayGeometry.setAttribute("position", new THREE.BufferAttribute(positions, 3));
 const clayMaterial = new THREE.MeshPhysicalMaterial({
-  // Muted, earthy stoneware brown with a soft damp sheen (not a glazed look).
+  // 흙......
   color: 0x94745f,
   roughness: 0.48,
   metalness: 0,
@@ -297,7 +363,6 @@ const clayMaterial = new THREE.MeshPhysicalMaterial({
 const clay = new THREE.Mesh(clayGeometry, clayMaterial);
 clay.position.set(-0.9, 0.11, 0);
 clay.scale.set(1.18, 1.12, 1.18);
-// Vertices are generated at runtime; prevent the initial empty bounds from culling the clay.
 clay.frustumCulled = false;
 clay.visible = false;
 scene.add(clay);
@@ -318,7 +383,7 @@ addEventListener("resize", resize);
 resize();
 
 function cylinderRadiusAt(v) {
-  // Slightly compressed foot, nearly straight walls, and a softened rim.
+  // 부드럽게....점점얇아지고
   if (v < 0.08) {
     const t = THREE.MathUtils.clamp(v / 0.08, 0, 1);
     return THREE.MathUtils.lerp(0.72, 1, t * t * (3 - 2 * t));
@@ -332,8 +397,7 @@ function cylinderRadiusAt(v) {
 
 function getChallengeScore() {
   if (!clayHasDropped) return 0;
-  // Grade the actual outside wall rings. Pot size and height are unrestricted;
-  // technique and repeated pulls still contribute to the final score.
+  // 반복하고 계속실행해서 점수내기..
   const positions = clayGeometry.attributes.position.array;
   const ringMeans = [];
   let radialVariationTotal = 0;
@@ -369,7 +433,6 @@ function getChallengeScore() {
   const verticalVariation = Math.sqrt(verticalVariance) / meanRadius;
   const aroundWallVariation = radialVariationTotal / sampledRings;
 
-  // Small tracking ripples are acceptable; a round, upright wall earns full form credit.
   const roundness = THREE.MathUtils.clamp(
     1 - Math.max(0, aroundWallVariation - 0.035) / 0.18,
     0,
@@ -402,7 +465,8 @@ function updateChallengeUI() {
   if (!clayHasDropped) {
     feedback = "낮은 흙을 올린 뒤, 한 손은 구멍 안으로 넣어 벽을 받쳐요.";
   } else if (score === 100) {
-    feedback = "둥근 원통, 안정된 손 자세, 반복 끌어올리기를 모두 해냈어요. 100점!";
+    feedback =
+      "둥근 원통, 안정된 손 자세, 반복 끌어올리기를 모두 해냈어요. 100점!";
   } else if (pullHandsOutOfSync) {
     feedback = "두 손을 같은 높이에서 함께 올려 원통 벽을 받쳐요.";
   } else if (cylinderPullCount < 12) {
@@ -447,7 +511,9 @@ function setChallengeMode(enabled) {
     }
     setCoach(
       "다음 단계 · 원통 만들기",
-      clayHasDropped ? "양손을 원통 양옆에 두고 벽을 받쳐요" : "낮은 흙에서 원통 벽을 조금씩 올려요",
+      clayHasDropped
+        ? "양손을 원통 양옆에 두고 벽을 받쳐요"
+        : "낮은 흙에서 원통 벽을 조금씩 올려요",
       "두 손으로 원통 벽을 양쪽에서 받치고 같은 속도로 천천히 올려요.",
     );
     updateChallengeUI();
@@ -461,7 +527,7 @@ function setChallengeMode(enabled) {
 }
 
 function updateClay() {
-  // Never let a transient bad tracking value poison the dynamic vertex buffer.
+  // 약간움직여도 점수는영향안가게 하기
   if (!Number.isFinite(clayRadius)) clayRadius = 0.72;
   if (!Number.isFinite(targetRadius)) targetRadius = 0.72;
   if (!Number.isFinite(clayHeight)) clayHeight = 1.05;
@@ -477,11 +543,7 @@ function updateClay() {
   const attr = clayGeometry.attributes.position;
   const t = performance.now() * 0.001;
   const baseY = 0.08;
-  // Centering finishes as a smooth, symmetrical, closed mound (no opening).
-  // The ideal profile is blended in only as the score approaches 100, so the
-  // user's hands still shape the clay throughout practice.
-  // Blend the ideal centered shape gradually across a broad score range,
-  // avoiding a visible last-second snap when the score reaches 100.
+  //
   const scoreProgress = THREE.MathUtils.clamp(
     (getPracticeScore() - 42) / 58,
     0,
@@ -491,7 +553,7 @@ function updateClay() {
     scoreProgress * scoreProgress * (3 - 2 * scoreProgress);
   const taper = THREE.MathUtils.mapLinear(clayHeight, 0.55, 2.4, 0.72, 0.36);
   const challengeFinish = challengeModeActive
-    ? 0.82 + getChallengeScore() / 100 * 0.18
+    ? 0.82 + (getChallengeScore() / 100) * 0.18
     : 0;
   const polish = challengeModeActive ? challengeFinish : perfectCentering;
   const pullThinning = challengeModeActive
@@ -505,7 +567,6 @@ function updateClay() {
     );
   const outerRadiusAt = (v) => {
     const handShapedProfile = Math.pow(Math.max(0, 1 - v * v), taper);
-    // A rounded, centered dome is the characteristic finished centering form.
     const centeredProfile = 0.96 * Math.sqrt(Math.max(0, 1 - v * v));
     const profile = challengeModeActive
       ? THREE.MathUtils.lerp(
@@ -513,7 +574,11 @@ function updateClay() {
           cylinderRadiusAt(v),
           challengeFinish,
         )
-      : THREE.MathUtils.lerp(handShapedProfile, centeredProfile, perfectCentering);
+      : THREE.MathUtils.lerp(
+          handShapedProfile,
+          centeredProfile,
+          perfectCentering,
+        );
     let pressure = 0;
     if (perfectCentering < 1) {
       for (const hand of handFeatures) {
@@ -532,12 +597,10 @@ function updateClay() {
     let radius;
     let y;
     if (row <= outerRows) {
-      // Outside wall rises from the foot to the lip.
       v = row / outerRows;
       radius = outerRadiusAt(v);
       y = baseY + v * clayHeight;
     } else if (row <= outerRows + innerRows) {
-      // Connect the outer wall to an open mouth and the inner wall.
       const innerStep = row - outerRows - 1;
       const innerT = innerStep / (innerRows - 1);
       v = 1 - innerT;
@@ -545,9 +608,7 @@ function updateClay() {
       const floorThickness = Math.min(0.12, clayHeight * 0.22);
       y = baseY + clayHeight - innerT * (clayHeight - floorThickness);
     } else {
-      // Close the inside floor while leaving the cylinder mouth open.
-      const floorT =
-        (row - outerRows - innerRows) / Math.max(1, floorRows);
+      const floorT = (row - outerRows - innerRows) / Math.max(1, floorRows);
       v = 0;
       const floorThickness = Math.min(0.12, clayHeight * 0.22);
       const innerBaseRadius = Math.max(
@@ -560,12 +621,13 @@ function updateClay() {
     for (let col = 0; col <= sides; col++) {
       const u = col / sides;
       const angle = u * Math.PI * 2;
-      // Fine, shallow concentric throwing lines. They remain faint even when centered.
       const ridgeAmplitude = THREE.MathUtils.lerp(0.0034, 0.0009, polish);
       const ridgeEnvelope = Math.sin(Math.PI * v);
       const softRidge =
-        1 + ridgeAmplitude * ridgeEnvelope * (Math.sin(v * 54) + 0.24 * Math.sin(v * 96));
-      // The final score removes wobble completely, leaving the centered mound steady.
+        1 +
+        ridgeAmplitude *
+          ridgeEnvelope *
+          (Math.sin(v * 54) + 0.24 * Math.sin(v * 96));
       const roughness =
         THREE.MathUtils.clamp(
           1 - centeringSmoothness + handPoseRoughness,
@@ -646,8 +708,7 @@ function getKeypoint(hand, index, name) {
     hand?.keypoints?.[name] ??
     hand?.landmarks?.[name];
   const indexed = Array.isArray(hand?.keypoints) ? hand.keypoints[index] : null;
-  // ml5 exposes named landmark shortcuts (wrist, index_finger_mcp, etc.);
-  // prefer them because some builds store the array points in a different shape.
+  ///아헷갈려
   return (
     named ??
     byName ??
@@ -673,8 +734,7 @@ function normalizedPoint(hand, point) {
 
 function palm(hand) {
   if (!hand) return null;
-  // Prefer the same named fingertip shortcut used in the user's working sketch,
-  // then average whatever valid palm landmarks this ml5 build exposes.
+
   const points = pointsFor(hand);
   const namedPalm = [
     hand.wrist,
@@ -760,10 +820,7 @@ function handShape(hand, center) {
   let palmWidth = 0;
   let pinchHeight = THREE.MathUtils.clamp((0.92 - center.y) / 0.62, 0, 1);
   const pixelDistance = (a, b) =>
-    Math.hypot(
-      (a.x - b.x) * video.videoWidth,
-      (a.y - b.y) * video.videoHeight,
-    );
+    Math.hypot((a.x - b.x) * video.videoWidth, (a.y - b.y) * video.videoHeight);
   if (indexBase && pinkyBase) {
     palmWidth = pixelDistance(indexBase, pinkyBase);
   }
@@ -779,7 +836,14 @@ function handShape(hand, center) {
     pinchHeight = (thumb.y + index.y) / 2;
     pinchHeight = THREE.MathUtils.clamp((0.92 - pinchHeight) / 0.62, 0, 1);
   }
-  return { fingers, pinch, pinchHeight, palmWidth, centerX: center.x, centerY: center.y };
+  return {
+    fingers,
+    pinch,
+    pinchHeight,
+    palmWidth,
+    centerX: center.x,
+    centerY: center.y,
+  };
 }
 
 function setCoach(step, message, detail) {
@@ -791,9 +855,16 @@ function setCoach(step, message, detail) {
     detailParts.push(`중심잡기 점수 ${getPracticeScore()}점`);
   }
   if (lastDetectionTime > 0) {
-    detailParts.push(`손 모양 오차 ${Math.round(Math.min(handPoseRoughness, 0.3) * 100)}%`);
+    detailParts.push(
+      `손 모양 오차 ${Math.round(Math.min(handPoseRoughness, 0.3) * 100)}%`,
+    );
   }
-  if (clayHasDropped && !handsPaused && !awaitingRegrasp && stillPoseSince !== null) {
+  if (
+    clayHasDropped &&
+    !handsPaused &&
+    !awaitingRegrasp &&
+    stillPoseSince !== null
+  ) {
     const remaining = Math.max(
       1,
       Math.ceil((3000 - (performance.now() - stillPoseSince)) / 1000),
@@ -842,16 +913,15 @@ function loadScoreFeed() {
         )
         .map((item) => ({
           ...item,
-          stage: item.stage === "cylinder" || item.stage === "centering"
-            ? item.stage
-            : "legacy",
+          stage:
+            item.stage === "cylinder" || item.stage === "centering"
+              ? item.stage
+              : "legacy",
         }))
         .sort((a, b) => Number(b.timestamp || 0) - Number(a.timestamp || 0))
         .slice(0, 16);
     }
-  } catch {
-    // Recover old records below if the activity feed storage is unavailable.
-  }
+  } catch {}
   return recordsByFriend
     .flatMap((records, friend) =>
       records.map((record) => ({
@@ -859,9 +929,10 @@ function loadScoreFeed() {
         score: Number(record.score) || 0,
         time: record.time || "기록",
         timestamp: Number(record.timestamp) || 0,
-        stage: record.stage === "cylinder" || record.stage === "centering"
-          ? record.stage
-          : "legacy",
+        stage:
+          record.stage === "cylinder" || record.stage === "centering"
+            ? record.stage
+            : "legacy",
       })),
     )
     .sort((a, b) => Number(b.timestamp || 0) - Number(a.timestamp || 0))
@@ -871,9 +942,7 @@ function loadScoreFeed() {
 function persistScoreFeed() {
   try {
     localStorage.setItem(scoreFeedStoreKey, JSON.stringify(scoreFeed));
-  } catch {
-    // Keep the live feed working for this page even if storage is full.
-  }
+  } catch {}
 }
 
 function renderScoreFeed() {
@@ -898,11 +967,12 @@ function renderScoreFeed() {
     row.className = "score-feed-entry";
     const stage = document.createElement("span");
     stage.className = `score-feed-stage ${entry.stage || "legacy"}`;
-    stage.textContent = entry.stage === "cylinder"
-      ? "원통 만들기"
-      : entry.stage === "centering"
-        ? "중심잡기"
-        : "이전 기록";
+    stage.textContent =
+      entry.stage === "cylinder"
+        ? "원통 만들기"
+        : entry.stage === "centering"
+          ? "중심잡기"
+          : "이전 기록";
     const message = document.createElement("strong");
     message.textContent = `${friendNames[entry.friend]} ${entry.score}점 기록!`;
     const time = document.createElement("time");
@@ -931,9 +1001,7 @@ window.addEventListener("storage", (event) => {
         scoreFeed = updated.slice(0, 16);
         renderScoreFeed();
       }
-    } catch {
-      // Ignore malformed updates from another tab.
-    }
+    } catch {}
   }
   if (event.key === recordStoreKey) {
     recordsByFriend = loadRecords();
@@ -959,11 +1027,12 @@ function renderRecords() {
     image.src = record.image;
     image.alt = `${friendNames[activeFriend]} 흙 모양 기록 · ${record.score ?? "점수 없음"}점`;
     const caption = document.createElement("figcaption");
-    const stageLabel = record.stage === "cylinder"
-      ? "원통"
-      : record.stage === "centering"
-        ? "중심잡기"
-        : "기존";
+    const stageLabel =
+      record.stage === "cylinder"
+        ? "원통"
+        : record.stage === "centering"
+          ? "중심잡기"
+          : "기존";
     caption.textContent = `${stageLabel} · ${record.score ?? "—"}점 · ${record.time}`;
     caption.title = record.time;
     const removeButton = document.createElement("button");
@@ -1015,7 +1084,11 @@ function selectFriend(index) {
   cylinderPullCount = state.cylinderPullCount || 0;
   pullHeightThisStroke = 0;
   centeringSmoothness = state.centeringSmoothness;
-  handPoseRoughness = THREE.MathUtils.clamp(state.handPoseRoughness || 0, 0, 0.3);
+  handPoseRoughness = THREE.MathUtils.clamp(
+    state.handPoseRoughness || 0,
+    0,
+    0.3,
+  );
   clayHasDropped = state.clayHasDropped;
   clay.visible = clayHasDropped;
   if (challengeModeActive && !clayHasDropped) {
@@ -1076,18 +1149,80 @@ function askForProfilePassword(index, fromWelcome) {
 }
 
 function normalizePasscode(value) {
+  //암호입력할때 자모ㅇ구별가능하게하기
   const leadingJamo = [
-    "ㄱ", "ㄲ", "ㄴ", "ㄷ", "ㄸ", "ㄹ", "ㅁ", "ㅂ", "ㅃ", "ㅅ", "ㅆ",
-    "ㅇ", "ㅈ", "ㅉ", "ㅊ", "ㅋ", "ㅌ", "ㅍ", "ㅎ",
+    "ㄱ",
+    "ㄲ",
+    "ㄴ",
+    "ㄷ",
+    "ㄸ",
+    "ㄹ",
+    "ㅁ",
+    "ㅂ",
+    "ㅃ",
+    "ㅅ",
+    "ㅆ",
+    "ㅇ",
+    "ㅈ",
+    "ㅉ",
+    "ㅊ",
+    "ㅋ",
+    "ㅌ",
+    "ㅍ",
+    "ㅎ",
   ];
   const vowels = [
-    "ㅏ", "ㅐ", "ㅑ", "ㅒ", "ㅓ", "ㅔ", "ㅕ", "ㅖ", "ㅗ", "ㅘ", "ㅙ",
-    "ㅚ", "ㅛ", "ㅜ", "ㅝ", "ㅞ", "ㅟ", "ㅠ", "ㅡ", "ㅢ", "ㅣ",
+    "ㅏ",
+    "ㅐ",
+    "ㅑ",
+    "ㅒ",
+    "ㅓ",
+    "ㅔ",
+    "ㅕ",
+    "ㅖ",
+    "ㅗ",
+    "ㅘ",
+    "ㅙ",
+    "ㅚ",
+    "ㅛ",
+    "ㅜ",
+    "ㅝ",
+    "ㅞ",
+    "ㅟ",
+    "ㅠ",
+    "ㅡ",
+    "ㅢ",
+    "ㅣ",
   ];
   const trailingJamo = [
-    "", "ㄱ", "ㄲ", "ㄳ", "ㄴ", "ㄵ", "ㄶ", "ㄷ", "ㄹ", "ㄺ", "ㄻ",
-    "ㄼ", "ㄽ", "ㄾ", "ㄿ", "ㅀ", "ㅁ", "ㅂ", "ㅄ", "ㅅ", "ㅆ", "ㅇ",
-    "ㅈ", "ㅊ", "ㅋ", "ㅌ", "ㅍ", "ㅎ",
+    "",
+    "ㄱ",
+    "ㄲ",
+    "ㄳ",
+    "ㄴ",
+    "ㄵ",
+    "ㄶ",
+    "ㄷ",
+    "ㄹ",
+    "ㄺ",
+    "ㄻ",
+    "ㄼ",
+    "ㄽ",
+    "ㄾ",
+    "ㄿ",
+    "ㅀ",
+    "ㅁ",
+    "ㅂ",
+    "ㅄ",
+    "ㅅ",
+    "ㅆ",
+    "ㅇ",
+    "ㅈ",
+    "ㅊ",
+    "ㅋ",
+    "ㅌ",
+    "ㅍ",
+    "ㅎ",
   ];
   return Array.from(value.normalize("NFKD"), (character) => {
     const code = character.codePointAt(0);
@@ -1152,7 +1287,9 @@ document.querySelectorAll(".friend-tab").forEach((button) => {
 
 centeringModeTab.addEventListener("click", () => setChallengeMode(false));
 challengeModeTab.addEventListener("click", () => setChallengeMode(true));
-document.querySelector("#challenge-save").addEventListener("click", recordClaySnapshot);
+document
+  .querySelector("#challenge-save")
+  .addEventListener("click", recordClaySnapshot);
 
 document.querySelector("#welcome-start").addEventListener("click", () => {
   welcomeHomeEl.hidden = true;
@@ -1265,7 +1402,7 @@ function captureClayOnly(score) {
       thumbnail.width,
       thumbnail.height,
     );
-    // Add the score to the saved image while leaving the wheel out of the crop.
+    // 점수출력하긔
     thumbnailContext.fillStyle = "rgba(18, 15, 13, 0.82)";
     thumbnailContext.beginPath();
     thumbnailContext.roundRect(246, 14, 100, 42, 20);
@@ -1311,7 +1448,13 @@ function recordClaySnapshot() {
   });
   const timestamp = Date.now();
   const stage = challengeModeActive ? "cylinder" : "centering";
-  recordsByFriend[activeFriend].unshift({ image, time, score, timestamp, stage });
+  recordsByFriend[activeFriend].unshift({
+    image,
+    time,
+    score,
+    timestamp,
+    stage,
+  });
   recordsByFriend[activeFriend] = recordsByFriend[activeFriend].slice(0, 10);
   scoreFeed.unshift({ friend: activeFriend, score, time, timestamp, stage });
   scoreFeed = scoreFeed.slice(0, 16);
@@ -1339,7 +1482,7 @@ const wireLine = new THREE.Mesh(
 wireLine.rotation.z = Math.PI / 2;
 wireLine.position.set(-0.9, 0.25, 0);
 wireGroup.add(wireLine);
-// Short grips at both ends make the taut cutting wire readable as a tool.
+// 줄칼로자름
 for (const side of [-1, 1]) {
   const grip = new THREE.Mesh(
     new THREE.CylinderGeometry(0.025, 0.025, 0.34, 8),
@@ -1357,8 +1500,12 @@ function finishWireCut() {
   clay.visible = false;
   clay.position.y = 0.11;
   clayDropVelocity = 0;
-  clayRadius = targetRadius = challengeModeActive ? challengeStart.radius : 0.72;
-  clayHeight = targetHeight = challengeModeActive ? challengeStart.height : 1.05;
+  clayRadius = targetRadius = challengeModeActive
+    ? challengeStart.radius
+    : 0.72;
+  clayHeight = targetHeight = challengeModeActive
+    ? challengeStart.height
+    : 1.05;
   liftAmount = 0;
   previousPalmY = null;
   previousInnerPalmY = null;
@@ -1411,7 +1558,6 @@ function updateWireCut() {
     0,
     1,
   );
-  // The taut wire travels from the far side of the spinning wheel toward the viewer.
   wireGroup.position.z = THREE.MathUtils.lerp(-0.95, 0.95, progress);
   wireGroup.rotation.y = Math.sin(progress * Math.PI) * 0.08;
   if (progress >= 1) finishWireCut();
@@ -1481,7 +1627,6 @@ function startP5Camera() {
             stageElement.appendChild(video);
             video.style.display = "block";
             capture.size(640, 480);
-            // Let the stylesheet set the reduced camera viewport size.
             video.style.removeProperty("width");
             video.style.removeProperty("height");
 
@@ -1568,8 +1713,7 @@ function coachHands() {
   } else if (tracked.length < 2) {
     palmCenterFilters = [];
   }
-  // A partial or lost detection must not pull the clay toward a default shape.
-  // Keep the last complete two-hand pressure map until both hands return.
+  //양손이 모두 돌아올 때까지 마지막 흙 상태에서 안움직이게 함.....
   if (tracked.length >= 2 && !handsPaused && !awaitingRegrasp) {
     handFeatures = tracked.map((item) => item.shape);
   } else if (!clayHasDropped) {
@@ -1589,12 +1733,14 @@ function coachHands() {
     const averagePalmWidth = palmWidths.length
       ? palmWidths.reduce((sum, width) => sum + width, 0) / palmWidths.length
       : 0;
-    const gapInPalmWidths = averagePalmWidth > 0
-      ? (pairGap * video.videoWidth) / averagePalmWidth
-      : profile.gapPalmWidths;
+    const gapInPalmWidths =
+      averagePalmWidth > 0
+        ? (pairGap * video.videoWidth) / averagePalmWidth
+        : profile.gapPalmWidths;
     const levelDifference = Math.abs(centers[1].y - centers[0].y);
     const levelError = THREE.MathUtils.clamp(
-      Math.abs(levelDifference - profile.levelDifference) / profile.levelTolerance,
+      Math.abs(levelDifference - profile.levelDifference) /
+        profile.levelTolerance,
       0,
       1,
     );
@@ -1610,7 +1756,9 @@ function coachHands() {
       0,
       1,
     );
-    const curls = tracked.flatMap((item) => item.shape.fingers.map((finger) => finger.curl));
+    const curls = tracked.flatMap((item) =>
+      item.shape.fingers.map((finger) => finger.curl),
+    );
     const averageCurl = curls.length
       ? curls.reduce((sum, curl) => sum + curl, 0) / curls.length
       : profile.curl;
@@ -1619,7 +1767,8 @@ function coachHands() {
       0,
       1,
     );
-    const [levelWeight, gapWeight, centerWeight, fingerWeight] = profile.weights;
+    const [levelWeight, gapWeight, centerWeight, fingerWeight] =
+      profile.weights;
     const rawPoseError = THREE.MathUtils.clamp(
       levelError * levelWeight +
         gapError * gapWeight +
@@ -1629,7 +1778,7 @@ function coachHands() {
       1,
     );
     const poseError = Math.min(0.3, rawPoseError * 0.6);
-    // Track the user's hand form continuously, from the first centering cycle.
+    // 첫번째부터 사용자 손 계속 추적하도록...
     const smoothing = poseError > handPoseRoughness ? 0.055 : 0.035;
     handPoseRoughness += (poseError - handPoseRoughness) * smoothing;
     const cycleProgress = THREE.MathUtils.clamp(
@@ -1639,8 +1788,10 @@ function coachHands() {
     );
     const postureQuality = 1 - THREE.MathUtils.clamp(handPoseRoughness, 0, 1);
     const progressTarget = cycleProgress * postureQuality;
-    const progressSmoothing = progressTarget < centeringSmoothness ? 0.12 : 0.055;
-    centeringSmoothness += (progressTarget - centeringSmoothness) * progressSmoothing;
+    const progressSmoothing =
+      progressTarget < centeringSmoothness ? 0.12 : 0.055;
+    centeringSmoothness +=
+      (progressTarget - centeringSmoothness) * progressSmoothing;
   }
   statusEl.textContent =
     lastDetectionTime === 0
@@ -1652,9 +1803,7 @@ function coachHands() {
     previousOuterPalmY = null;
     stillPoseSince = null;
     stillPoseReference = null;
-    // If tracking briefly drops while hands are being repositioned, keep the
-    // last intended shape targets. Resetting them to the lagging mesh dimensions
-    // makes a fresh pull visibly collapse as it interpolates.
+
     if (clayHasDropped) {
       const now = performance.now();
       if (handsMissingSince === null) handsMissingSince = now;
@@ -1720,12 +1869,14 @@ function coachHands() {
   }
   const avgY = pair.reduce((sum, point) => sum + point.y, 0) / pair.length;
   const levelDiff = pair.length > 1 ? Math.abs(left.y - right.y) : 0;
-  // In the front-facing camera view, the hand closest to the wheel axis is
-  // treated as the inner hand; the other hand supports the outside wall.
+  // //카메라 에서 중심축에 가까운 손을 안쪽손으로 지정
+  //  다른 손은 바깥쪽 벽 만들게 설정할것임
   let innerHand;
   if (innerHandAnchorX === null) {
     innerHand = trackedPair.reduce((best, item) =>
-      Math.abs(item.center.x - 0.5) < Math.abs(best.center.x - 0.5) ? item : best,
+      Math.abs(item.center.x - 0.5) < Math.abs(best.center.x - 0.5)
+        ? item
+        : best,
     );
     innerHandAnchorX = innerHand.center.x;
   } else {
@@ -1754,8 +1905,7 @@ function coachHands() {
     return;
   }
 
-  // In the cylinder lesson, spreading both hands away means release the clay.
-  // Freeze the last shape until the hands return to a gentle wrapping position.
+  // 양손놓으면 점토벌리는게아니라 잠깐멈춘다느뜻임 3초 유지하다 떼면 일시정지
   if (challengeModeActive && clayHasDropped && !awaitingRegrasp && gap > 0.56) {
     awaitingRegrasp = true;
     handsPaused = false;
@@ -1846,8 +1996,8 @@ function coachHands() {
     return;
   }
 
-  // 손 높이 변화는 현재 위치를 따라가되, 잠금 상태에서는 흙을 그대로 유지한다.
-  // 위로 손을 옮기면 높아지고, 내리면 다시 낮아진다.
+  // 손 높이 변화는 현재 위치를 따라갈 것...근데 잠금 상태에서는 흙을 그대로 유지할것임
+  // 손 위로 하면 높아지고 아래로 하면 낮아짐.
   let upwardDelta = 0;
   if (previousPalmY !== null) {
     let upward = previousPalmY - handMotionY;
@@ -1865,8 +2015,7 @@ function coachHands() {
           Math.abs(innerMove - outerMove) <= Math.max(0.02, movement * 0.4);
         pullHandsOutOfSync = !movingTogether;
       }
-      // A pull only counts when the inside and outside hands travel upward
-      // together, pinching the same band of clay instead of moving one hand alone.
+      //두손이같이올라가야만 움짃일수있게 설정
       if (pullHandsOutOfSync) upward = 0;
       if (upward > 0 && !pullHandsOutOfSync)
         upwardDelta = Math.min(upward, 0.02);
@@ -1933,8 +2082,6 @@ function coachHands() {
     !pullHandsOutOfSync &&
     now >= cylinderWidthLockUntil
   ) {
-    // In cylinder practice, width responds during an upward pull only. Moving
-    // hands back down to reset for the next pull must not reshape the clay.
     const steadyRadius = THREE.MathUtils.clamp(
       0.52 + (cylinderGapFiltered ?? gap) * 0.48,
       0.52,
@@ -1943,8 +2090,7 @@ function coachHands() {
     targetRadius = THREE.MathUtils.lerp(targetRadius, steadyRadius, 0.04);
   }
   if (challengeModeActive) {
-    // Repeated upward pulls add height gradually; clamp tracking spikes so a
-    // single fast movement can't make the cylinder jump several centimeters.
+    //천천히 여러번 움직여야만 원통 높아지게 만듦
     if (clayHasDropped && upwardDelta > 0) {
       const smallPull = Math.min(upwardDelta, 0.035);
       const increment = Math.min(
@@ -1959,7 +2105,7 @@ function coachHands() {
       pullHeightThisStroke += increment;
     }
   } else {
-    // In centering mode the height follows the hands directly.
+    // 중심잡기에서는 더 위로 잘 올라가게 함
     targetHeight = THREE.MathUtils.clamp(0.85 + (0.8 - avgY) * 2.5, 0.82, 2.4);
   }
 
@@ -2071,14 +2217,16 @@ function drawLandmarks() {
   const drawableHands = hands
     .map((hand) => ({ hand, center: palm(hand) }))
     .filter((item) => item.center);
-  const innerDrawableHand = challengeModeActive && drawableHands.length >= 2
-    ? drawableHands.reduce((best, item) => {
-        const anchor = innerHandAnchorX ?? 0.5;
-        return Math.abs(item.center.x - anchor) < Math.abs(best.center.x - anchor)
-          ? item
-          : best;
-      })
-    : null;
+  const innerDrawableHand =
+    challengeModeActive && drawableHands.length >= 2
+      ? drawableHands.reduce((best, item) => {
+          const anchor = innerHandAnchorX ?? 0.5;
+          return Math.abs(item.center.x - anchor) <
+            Math.abs(best.center.x - anchor)
+            ? item
+            : best;
+        })
+      : null;
   for (const { hand, center } of drawableHands) {
     const pts = pointsFor(hand);
     if (pts.length < 21) continue;
@@ -2144,7 +2292,8 @@ function animate() {
     updateMouthTracking();
   }
   updateChallengeUI();
-  clayRadius += (targetRadius - clayRadius) * (challengeModeActive ? 0.035 : 0.09);
+  clayRadius +=
+    (targetRadius - clayRadius) * (challengeModeActive ? 0.035 : 0.09);
   clayHeight +=
     (targetHeight - clayHeight) * (challengeModeActive ? 0.1 : 0.22);
   updateWireCut();
@@ -2232,8 +2381,12 @@ document.querySelector("#reset").addEventListener("click", () => {
   clay.position.y = 0.11;
   clayDropVelocity = 0;
   swipeTrack = null;
-  clayRadius = targetRadius = challengeModeActive ? challengeStart.radius : 0.72;
-  clayHeight = targetHeight = challengeModeActive ? challengeStart.height : 1.05;
+  clayRadius = targetRadius = challengeModeActive
+    ? challengeStart.radius
+    : 0.72;
+  clayHeight = targetHeight = challengeModeActive
+    ? challengeStart.height
+    : 1.05;
   saveFriendState();
   setCoach(
     "준비",
@@ -2241,3 +2394,4 @@ document.querySelector("#reset").addEventListener("click", () => {
     "흙을 감싸고, 양손을 함께 위로 끌어올렸다가 천천히 내려보세요.",
   );
 });
+//끝ㅎㅎㅎㅎ
