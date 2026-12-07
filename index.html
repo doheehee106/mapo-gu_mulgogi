@@ -30,40 +30,9 @@
           <div class="waterwheel-links"><a href="17물레 복사본/index.html"><span data-home-key="app-link">웹앱 실행</span> <span>↗</span></a><a class="doc" href="documentation.html"><span data-home-key="doc-link">Documentation</span> <span>→</span></a></div>
         </div>
       </nav>
-      <footer class="footer" data-home-key="footer">A COLLECTION OF CLASS PROJECTS</footer><button class="edit-home" id="editHome" type="button">첫 화면 텍스트 수정</button>
+      <footer class="footer" data-home-key="footer">A COLLECTION OF CLASS PROJECTS</footer>
     </section>
   </main>
 
-  <dialog id="homeEditor" aria-labelledby="homeEditorTitle">
-    <div class="form-head"><h2 id="homeEditorTitle">첫 화면 텍스트 편집</h2><button class="close-form" id="closeHomeEditor" type="button" aria-label="닫기">×</button></div>
-    <form class="home-form" id="homeForm">
-      <label for="field-eyebrow">상단 작은 문구</label><input id="field-eyebrow" data-edit-key="eyebrow" />
-      <label for="field-title">페이지 제목</label><input id="field-title" data-edit-key="title" />
-      <label for="field-intro">소개 문구</label><textarea id="field-intro" data-edit-key="intro"></textarea>
-      <div class="form-project"><h3>HOMEWORK 1</h3><input aria-label="Homework 1 이름" data-edit-key="p1-name" /><input aria-label="Homework 1 설명" data-edit-key="p1-desc" /></div>
-      <div class="form-project"><h3>HOMEWORK 2</h3><input aria-label="Homework 2 이름" data-edit-key="p2-name" /><input aria-label="Homework 2 설명" data-edit-key="p2-desc" /></div>
-      <div class="form-project"><h3>HOMEWORK 2-2</h3><input aria-label="Homework 2-2 이름" data-edit-key="p22-name" /><input aria-label="Homework 2-2 설명" data-edit-key="p22-desc" /></div>
-      <div class="form-project"><h3>HOMEWORK 3</h3><input aria-label="Homework 3 이름" data-edit-key="p3-name" /><input aria-label="Homework 3 설명" data-edit-key="p3-desc" /></div>
-      <div class="form-project"><h3>중간 과제</h3><input aria-label="중간 과제 이름" data-edit-key="mid-name" /><input aria-label="중간 과제 설명" data-edit-key="mid-desc" /></div>
-      <div class="form-project"><h3>물레연습</h3><input aria-label="물레연습 이름" data-edit-key="wheel-name" /><input aria-label="물레연습 설명" data-edit-key="wheel-desc" /></div>
-      <div class="form-project"><h3>바로가기 문구</h3><input aria-label="웹앱 실행 버튼 문구" data-edit-key="app-link" /><input aria-label="Documentation 버튼 문구" data-edit-key="doc-link" /></div>
-      <p class="form-note">저장한 문구는 현재 브라우저에만 보관됩니다. 공개 사이트 문구를 모두에게 바꾸려면 사이트에 반영해 다시 배포해야 합니다.</p>
-      <div class="form-actions"><button id="cancelHomeEditor" type="button">취소</button><button class="save" type="submit">저장</button></div>
-    </form>
-  </dialog>
-  <script>
-    const homeStorageKey='archive-home-copy-v1';
-    const homeFields=[...document.querySelectorAll('[data-home-key]')];
-    const homeEditor=document.querySelector('#homeEditor');
-    const homeForm=document.querySelector('#homeForm');
-    function applyHomeCopy(values){for(const element of homeFields){const key=element.dataset.homeKey;if(values[key]!==undefined)element.textContent=values[key]}}
-    function currentHomeCopy(){return Object.fromEntries(homeFields.map(element=>[element.dataset.homeKey,element.textContent]))}
-    function loadHomeCopy(){try{const saved=JSON.parse(localStorage.getItem(homeStorageKey)||'{}');applyHomeCopy(saved)}catch(error){console.warn('첫 화면 문구를 불러오지 못했어요.',error)}}
-    document.querySelector('#editHome').addEventListener('click',()=>{const values=currentHomeCopy();for(const field of homeForm.querySelectorAll('[data-edit-key]'))field.value=values[field.dataset.editKey]||'';homeEditor.showModal()});
-    document.querySelector('#closeHomeEditor').addEventListener('click',()=>homeEditor.close());
-    document.querySelector('#cancelHomeEditor').addEventListener('click',()=>homeEditor.close());
-    homeForm.addEventListener('submit',event=>{event.preventDefault();const values=Object.fromEntries([...homeForm.querySelectorAll('[data-edit-key]')].map(field=>[field.dataset.editKey,field.value.trim()]));applyHomeCopy(values);localStorage.setItem(homeStorageKey,JSON.stringify(values));homeEditor.close()});
-    loadHomeCopy();
-  </script>
 </body>
 </html>
