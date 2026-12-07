@@ -113,7 +113,7 @@
     }
     function getYouTubeId(value){try{const url=new URL(value);if(url.hostname==='youtu.be')return url.pathname.split('/').filter(Boolean)[0]||'';if(url.hostname!=='youtube.com'&&!url.hostname.endsWith('.youtube.com'))return'';if(url.pathname==='/watch')return url.searchParams.get('v')||'';const parts=url.pathname.split('/').filter(Boolean);return ['embed','shorts','live'].includes(parts[0])?parts[1]||'':''}catch{return''}}
     const videoTarget=document.querySelector('#assets-video');
-    const youtubeId=getYouTubeId(localStorage.getItem('wheel-docs-youtube-v1')||'');
+    const youtubeId=getYouTubeId('https://youtu.be/Eb46eXWSxmM?si=18JlBaXYaXr4CYWo');
     if(videoTarget&&youtubeId){const card=document.createElement('a');card.className='youtube-card';card.href=`https://www.youtube.com/watch?v=${encodeURIComponent(youtubeId)}`;card.target='_blank';card.rel='noopener noreferrer';const thumbnail=document.createElement('img');thumbnail.src=`https://img.youtube.com/vi/${encodeURIComponent(youtubeId)}/hqdefault.jpg`;thumbnail.alt='YouTube 실사용 영상 미리보기';const play=document.createElement('span');play.className='youtube-play';const open=document.createElement('span');open.className='youtube-open';open.innerHTML='<b>▶ YouTube</b>에서 보기 ↗';card.append(thumbnail,play,open);videoTarget.append(card)}
   </script>
 </body>
